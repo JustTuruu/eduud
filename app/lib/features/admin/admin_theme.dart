@@ -40,7 +40,10 @@ TextStyle adminNumber({double size = 14, FontWeight? weight, Color? color}) =>
     );
 
 ThemeData adminTheme() {
-  const fallback = kIsWeb ? ['system-ui', '-apple-system', 'Roboto'] : null;
+  // 'MntSymbol' — «₮» glyph-ийн fallback (Roboto-д ₮ байхгүй).
+  const fallback = kIsWeb
+      ? ['system-ui', '-apple-system', 'Roboto', 'MntSymbol']
+      : ['MntSymbol'];
   final scheme = const ColorScheme.light().copyWith(
     primary: AdminColors.accentDark,
     onPrimary: Colors.white,

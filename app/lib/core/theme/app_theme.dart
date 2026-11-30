@@ -177,8 +177,9 @@ abstract class AppTheme {
   static ThemeData _build(AppPalette p) {
     final isDark = p.brightness == Brightness.dark;
     // Web дээр системийн фонтын жагсаалт; iOS/Android-д платформын default.
-    final fallback =
-        kIsWeb ? const ['system-ui', '-apple-system', 'Roboto'] : null;
+    final fallback = kIsWeb
+        ? const ['system-ui', '-apple-system', 'Roboto', 'MntSymbol']
+        : const ['MntSymbol'];
     final scheme =
         (isDark ? const ColorScheme.dark() : const ColorScheme.light())
             .copyWith(

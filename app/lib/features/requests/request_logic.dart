@@ -27,6 +27,11 @@ String bidShareFormula(int sharePct, int bidValueMnt) =>
     'Санал бүрээс танд: $sharePct% × ${mntText(bidValueMnt)} = '
     '${perBidShareText(sharePct, bidValueMnt)}₮';
 
+/// "Санал бүрээс танд 40% × 650₮ = 260₮" (нөхцөл зөвшөөрсний дараах товч мөр).
+String agreedShareText(int sharePct, int bidValueMnt) =>
+    'Санал бүрээс танд $sharePct% × ${mntText(bidValueMnt)} = '
+    '${perBidShareText(sharePct, bidValueMnt)}₮';
+
 /// Зорилтот дүнд хүрэх саналын тоо: N* = ceil(target / (s·v/100 + алхам)).
 /// Бүхэл тоон арифметик (backend breakEvenBids). Зорилт ≤ 0 бол 0;
 /// нэг саналын дүн 0 бол null.
@@ -41,6 +46,21 @@ int? breakEvenBids({
       sharePct * bidValueMnt + 100 * (incrementMnt < 0 ? 0 : incrementMnt);
   if (perBidHundredths <= 0) return null;
   return (target * 100 + perBidHundredths - 1) ~/ perBidHundredths;
+}
+
+/// Эзний хүссэн үнэд хүрэх саналын тоог тайлбарласан мөр:
+/// «Таны хүссэн 1 000 000₮-д хүрэхэд ≈ 2 500 санал хэрэгтэй».
+/// Хүссэн үнэ байхгүй/0 эсвэл тооцох боломжгүй бол null.
+String? desiredPriceText(AuctionRequest r, OwnerAuction a) {
+  final price = r.startPrice ?? 0;
+  if (price <= 0) return null;
+  final n = breakEvenBids(
+      target: price,
+      sharePct: a.sellerSharePct,
+      incrementMnt: a.increment,
+      bidValueMnt: a.bidValueMnt);
+  if (n == null || n <= 0) return null;
+  return 'Таны хүссэн ${mntText(price)}-д хүрэхэд ≈ ${_grp.format(n)} санал хэрэгтэй';
 }
 
 /// "500 санал → ~131 000₮" (ангиллын дундаж бол угтвартай).
@@ -105,6 +125,42 @@ StatusTone settlementTone(String status) => switch (status) {
       _ => StatusTone.muted,
     };
 
+/// Хүсэлтийн картын badge-ийн шошго. Дуудлагатай (зөвшөөрсөн) хүсэлтэд
+/// дуудлага/тооцооны төлвөөс гаргана; үгүй бол хүсэлтийн төлвийн шошго.
+String requestBadgeLabel(AuctionRequest r) {
+  final b = _auctionBadge(r);
+  return b?.$1 ?? AuctionRequest.statusLabel(r.status);
+}
+
+/// Badge-ийн өнгө (шошготой нийцнэ).
+StatusTone requestBadgeTone(AuctionRequest r) =>
+    _auctionBadge(r)?.$2 ?? requestTone(r.status);
+
+(String, StatusTone)? _auctionBadge(AuctionRequest r) {
+  if (r.status == 'declined' ||
+      r.status == 'rejected' ||
+      r.status == 'cancelled') {
+    return null;
+  }
+  final a = r.auction;
+  if (a == null) return null;
+  if (a.status == 'cancelled') return ('Цуцлагдсан', StatusTone.danger);
+  final st = a.settlement?.status;
+  switch (st) {
+    case 'paid':
+      return ('Олгосон', StatusTone.success);
+    case 'ready':
+      return ('Олгоход бэлэн', StatusTone.info);
+    case 'awaiting_buyer':
+      return ('Ялагчийн төлбөр хүлээж буй', StatusTone.warn);
+  }
+  return switch (a.status) {
+    'scheduled' => ('Зарлагдсан', StatusTone.info),
+    'live' => ('Явагдаж буй', StatusTone.success),
+    _ => null,
+  };
+}
+
 /// Хүсэлтийн төлвийг энгийн хэлээр тайлбарлана.
 String requestHint(AuctionRequest r) {
   final a = r.auction;
@@ -166,6 +222,7 @@ int? requestStep(AuctionRequest r) {
     case 'awaiting_confirmation':
       return 2;
     case 'confirmed':
+      if (a != null && a.status == 'cancelled') return null;
       final st = a?.settlement;
       if (st != null) return st.status == 'paid' ? 5 : 4;
       if (a != null && (a.status == 'ended' || a.status == 'settled')) {

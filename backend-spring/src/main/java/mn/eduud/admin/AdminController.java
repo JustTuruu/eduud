@@ -53,7 +53,7 @@ public class AdminController {
   private static final String ADMIN_AUCTION_SELECT =
       "SELECT a.id, a.title, a.description, a.images, a.start_price, a.increment, a.soft_close_sec, a.extend_sec,"
           + " a.hard_close_at, a.starts_at, a.ends_at, a.current_price, a.bid_count, a.last_bidder_id, a.status,"
-          + " a.request_id, a.seller_id, a.seller_share_pct, a.guarantee_mnt, a.bid_value_mnt, r.status::text AS request_status,"
+          + " a.request_id, a.seller_id, a.seller_share_pct, a.guarantee_mnt, a.bid_value_mnt, r.status::text AS request_status, r.start_price AS request_start_price,"
           + " a.created_by AS created_by_id, a.created_at, a.updated_at, a.rounds, a.category_id, c.name AS category_name,"
           + " CASE WHEN lb.id IS NULL THEN NULL ELSE json_build_object('id', lb.id, 'name', lb.name) END AS last_bidder,"
           + " CASE WHEN o.id IS NULL THEN NULL ELSE json_build_object('id', o.id, 'auctionId', o.auction_id,"

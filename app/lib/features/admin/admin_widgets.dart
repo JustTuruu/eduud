@@ -709,19 +709,24 @@ Future<T?> showAdminPanel<T>(
       barrierLabel: 'Хаах',
       barrierColor: const Color(0x33000000),
       transitionDuration: const Duration(milliseconds: 200),
-      pageBuilder: (ctx, _, __) => Align(
-        alignment: Alignment.centerRight,
-        child: Material(
-          color: AdminColors.bg,
-          child: Container(
-            width: width,
-            height: double.infinity,
-            decoration: const BoxDecoration(
-                border: Border(left: BorderSide(color: AdminColors.border))),
-            child: body(ctx),
-          ),
-        ),
-      ),
+      // showGeneralDialog нь Theme-ийг өвлүүлдэггүй (root overlay) — админы
+      // цагаан theme-ийг заавал өгөхгүй бол апп-ын dark input өнгө орно.
+      pageBuilder: (ctx, _, __) => Theme(
+          data: adminTheme(),
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: Material(
+              color: AdminColors.bg,
+              child: Container(
+                width: width,
+                height: double.infinity,
+                decoration: const BoxDecoration(
+                    border:
+                        Border(left: BorderSide(color: AdminColors.border))),
+                child: body(ctx),
+              ),
+            ),
+          )),
       transitionBuilder: (_, anim, __, c) => SlideTransition(
         position: Tween(begin: const Offset(1, 0), end: Offset.zero)
             .chain(CurveTween(curve: Curves.easeOutCubic))

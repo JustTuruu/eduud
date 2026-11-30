@@ -153,8 +153,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
 
 /// Одоогийн үлдэгдэл — дэлгэцийн гол тоо.
 class _Balance extends StatelessWidget {
-  const _Balance(
-      {required this.balance, this.bonus = 0, this.creditMnt = 0});
+  const _Balance({required this.balance, this.bonus = 0, this.creditMnt = 0});
 
   /// Нийт эрх (төлбөртэй + урамшууллын).
   final int balance;

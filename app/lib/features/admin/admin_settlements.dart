@@ -37,8 +37,10 @@ class AdminSettlementsScreen extends ConsumerWidget {
             .markSettlementPaid(jStr(s, 'auctionId'), note),
         success: 'Шилжүүлсэн гэж тэмдэглэлээ');
     if (ok) {
+      // Төлвөөр family тул бүх шүүлтүүрийн кэшийг шинэчилнэ.
       ref.invalidate(adminSettlementsProvider);
       ref.invalidate(adminStatsProvider);
+      ref.invalidate(adminAuctionsProvider);
     }
   }
 
@@ -50,13 +52,17 @@ class AdminSettlementsScreen extends ConsumerWidget {
       AdminPageHeader(
         title: 'Олголт',
         subtitle: 'Барааны эзэнд олгох дүн · системээс гадуур шилжүүлнэ',
-        actions: [
-          AdminSegments<String>(
+      ),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: AdminSegments<String>(
             options: _setFilters,
             value: status,
             onChanged: (v) => ref.read(_setStatusProvider.notifier).state = v,
           ),
-        ],
+        ),
       ),
       list.when(
         skipLoadingOnRefresh: true,
@@ -101,7 +107,11 @@ class AdminSettlementsScreen extends ConsumerWidget {
             AdminColumn('Кредит',
                 (r) => cellText(fmtMnt(jInt(r, 'creditIssuedMnt')), num: true),
                 right: true),
-            AdminColumn('Төлөв', (r) => pillFor(jStr(r, 'payoutStatus')),
+            AdminColumn(
+                'Төлөв',
+                (r) => jStr(r, 'payoutStatus') == 'paid'
+                    ? const StatusPill('Олгосон', tone: PillTone.green)
+                    : pillFor(jStr(r, 'payoutStatus')),
                 flex: 2),
             AdminColumn(
                 '',
@@ -111,7 +121,15 @@ class AdminSettlementsScreen extends ConsumerWidget {
                         kind: BtnKind.primary,
                         onPressed: () => _markPaid(context, ref, r))
                     : jStr(r, 'payoutStatus') == 'paid'
-                        ? cellText(fmtDate(r['paidAt']), num: true)
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              cellText(fmtDate(r['paidAt']), num: true),
+                              if (jStr(r, 'payoutNote').isNotEmpty)
+                                cellText(jStr(r, 'payoutNote')),
+                            ],
+                          )
                         : const SizedBox.shrink(),
                 flex: 3,
                 right: true),

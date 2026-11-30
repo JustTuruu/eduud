@@ -181,4 +181,90 @@ void main() {
       expect(AdminStats.fromJson({}).platformNetMnt, 0);
     });
   });
+
+  group('requestBadgeLabel / desiredPriceText', () {
+    AuctionRequest req(String status,
+            {String? auctionStatus, String? settle, int? price = 1000000}) =>
+        AuctionRequest(
+          id: 'r',
+          title: 't',
+          description: 'd',
+          status: status,
+          startPrice: price,
+          createdAt: DateTime(2026, 11, 1),
+          auction: auctionStatus == null
+              ? null
+              : OwnerAuction(
+                  id: 'a',
+                  status: auctionStatus,
+                  increment: 100,
+                  sellerSharePct: 40,
+                  settlement: settle == null
+                      ? null
+                      : OwnerSettlement(payoutMnt: 1, status: settle),
+                ),
+        );
+
+    test('дуудлагагүй бол хүсэлтийн төлвийн шошго', () {
+      expect(requestBadgeLabel(req('confirmed')),
+          AuctionRequest.statusLabel('confirmed'));
+      expect(requestBadgeLabel(req('pending')),
+          AuctionRequest.statusLabel('pending'));
+    });
+
+    test('дуудлага/тооцооны төлвөөс гарна', () {
+      expect(requestBadgeLabel(req('confirmed', auctionStatus: 'scheduled')),
+          'Зарлагдсан');
+      expect(requestBadgeLabel(req('confirmed', auctionStatus: 'live')),
+          'Явагдаж буй');
+      expect(
+          requestBadgeLabel(req('confirmed',
+              auctionStatus: 'ended', settle: 'awaiting_buyer')),
+          'Ялагчийн төлбөр хүлээж буй');
+      expect(
+          requestBadgeLabel(
+              req('confirmed', auctionStatus: 'ended', settle: 'ready')),
+          'Олгоход бэлэн');
+      expect(
+          requestBadgeLabel(
+              req('confirmed', auctionStatus: 'settled', settle: 'paid')),
+          'Олгосон');
+      expect(requestBadgeLabel(req('confirmed', auctionStatus: 'cancelled')),
+          'Цуцлагдсан');
+      expect(requestBadgeTone(req('confirmed', auctionStatus: 'live')),
+          StatusTone.success);
+    });
+
+    test('дуудлага байсан ч татгалзсан/цуцалсан хүсэлт хэвээр', () {
+      expect(requestBadgeLabel(req('declined', auctionStatus: 'cancelled')),
+          AuctionRequest.statusLabel('declined'));
+      // Тооцоогүй ended → хүсэлтийн төлөв
+      expect(requestBadgeLabel(req('confirmed', auctionStatus: 'ended')),
+          AuctionRequest.statusLabel('confirmed'));
+    });
+
+    test('stepper badge-тэй нийцнэ', () {
+      expect(requestStep(req('confirmed', auctionStatus: 'live')), 3);
+      expect(
+          requestStep(req('confirmed',
+              auctionStatus: 'ended', settle: 'awaiting_buyer')),
+          4);
+      expect(
+          requestStep(
+              req('confirmed', auctionStatus: 'settled', settle: 'paid')),
+          5);
+      expect(requestStep(req('confirmed', auctionStatus: 'cancelled')), isNull);
+    });
+
+    test('хүссэн үнэд хүрэх саналын тоо', () {
+      // 1 000 000 / (40·650/100 + 100) = 1 000 000 / 360 → 2778
+      final r = req('awaiting_confirmation', auctionStatus: 'draft');
+      expect(desiredPriceText(r, r.auction!),
+          'Таны хүссэн 1,000,000₮-д хүрэхэд ≈ 2,778 санал хэрэгтэй');
+      final none =
+          req('awaiting_confirmation', auctionStatus: 'draft', price: 0);
+      expect(desiredPriceText(none, none.auction!), isNull);
+      expect(agreedShareText(40, 650), 'Санал бүрээс танд 40% × 650₮ = 260₮');
+    });
+  });
 }

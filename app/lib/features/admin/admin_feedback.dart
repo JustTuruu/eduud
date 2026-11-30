@@ -36,13 +36,17 @@ class AdminFeedbackScreen extends ConsumerWidget {
       AdminPageHeader(
         title: 'Санал хүсэлт',
         subtitle: 'Хэрэглэгчдийн илгээсэн санал, гомдол',
-        actions: [
-          AdminSegments<String>(
+      ),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: AdminSegments<String>(
             options: [('', 'Бүгд'), ..._fbStatuses],
             value: status,
             onChanged: (v) => ref.read(_fbStatusProvider.notifier).state = v,
           ),
-        ],
+        ),
       ),
       list.when(
         skipLoadingOnRefresh: true,

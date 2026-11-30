@@ -32,13 +32,18 @@ class AdminRequestsScreen extends ConsumerWidget {
       AdminPageHeader(
         title: 'Хүсэлтүүд',
         subtitle: 'Хэрэглэгчид өөрийн бараагаар дуудлага хийх хүсэлт',
-        actions: [
-          AdminSegments<String>(
+      ),
+      // 9 сонголттой тул толгойн баруун талд биш, доор нь тусдаа мөрөнд (wrap хийнэ).
+      Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: AdminSegments<String>(
             options: _reqFilters,
             value: status,
             onChanged: (v) => ref.read(_reqStatusProvider.notifier).state = v,
           ),
-        ],
+        ),
       ),
       list.when(
         skipLoadingOnRefresh: true,

@@ -182,7 +182,9 @@ class RequestsScreen extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final history = ref.watch(myRequestsProvider);
     final wide = Breakpoints.isWide(context);
-    final bottom = wide ? 40.0 : NavMetrics.bottomInset(context);
+    // Хөвөгч навын доор сүүлийн картын товч (жишээ нь «Засвар хүсэх») нуугдахгүй
+    // байхаар home-той ижил NavMetrics-ийн дээр нэмэлт зай үлдээнэ.
+    final bottom = wide ? 40.0 : NavMetrics.bottomInset(context) + 32;
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -485,16 +487,14 @@ Color _toneColor(StatusTone t) => switch (t) {
       StatusTone.muted => AppColors.muted,
     };
 
-Color _statusColor(String s) => _toneColor(requestTone(s));
-
 class _StatusPill extends StatelessWidget {
-  const _StatusPill(this.status);
+  const _StatusPill(this.request);
 
-  final String status;
+  final AuctionRequest request;
 
   @override
   Widget build(BuildContext context) {
-    final color = _statusColor(status);
+    final color = _toneColor(requestBadgeTone(request));
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
@@ -502,7 +502,7 @@ class _StatusPill extends StatelessWidget {
         borderRadius: BorderRadius.circular(100),
       ),
       child: Text(
-        AuctionRequest.statusLabel(status),
+        requestBadgeLabel(request),
         style:
             TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: color),
       ),
@@ -553,7 +553,7 @@ class _RequestRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              _StatusPill(item.status),
+              _StatusPill(item),
             ],
           ),
           const SizedBox(height: 2),
@@ -569,7 +569,7 @@ class _RequestRow extends StatelessWidget {
             const SizedBox(height: 4),
             Text(requestHint(item),
                 style: meta.copyWith(
-                    color: _statusColor(item.status),
+                    color: _toneColor(requestBadgeTone(item)),
                     fontWeight: FontWeight.w500)),
           ],
           if (note.isNotEmpty) ...[
@@ -598,6 +598,8 @@ class _RequestRow extends StatelessWidget {
               item.auction!.isActive &&
               item.status == 'confirmed') ...[
             const SizedBox(height: 12),
+            _AgreedTerms(request: item, auction: item.auction!),
+            const SizedBox(height: 8),
             _AuctionProgress(auction: item.auction!),
           ],
           if (item.auction?.settlement != null) ...[
@@ -708,6 +710,11 @@ class _TermsCard extends StatelessWidget {
           Text('Баталгаат доод дүн: ${mntText(a.guaranteeMnt)}',
               style: TextStyle(fontSize: 14, color: AppColors.ink)),
         ],
+        if (desiredPriceText(request, a) != null) ...[
+          const SizedBox(height: 4),
+          Text(desiredPriceText(request, a)!,
+              style: TextStyle(fontSize: 14, color: AppColors.ink)),
+        ],
         if (a.estimates.isNotEmpty) ...[
           const SizedBox(height: 12),
           Text('Таамаглалт олгох дүн',
@@ -741,6 +748,42 @@ class _TermsCard extends StatelessWidget {
                 child: const Text('Татгалзах')),
           ),
         ]),
+      ]),
+    );
+  }
+}
+
+/// Эзэн зөвшөөрсний дараа үлдэх, тохиролцсон нөхцөлийн товч хураангуй.
+class _AgreedTerms extends StatelessWidget {
+  const _AgreedTerms({required this.request, required this.auction});
+
+  final AuctionRequest request;
+  final OwnerAuction auction;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = auction;
+    final desired = desiredPriceText(request, a);
+    final style = TextStyle(fontSize: 13, height: 1.4, color: AppColors.ink);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.fill,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Тохиролцсон нөхцөл',
+            style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.muted)),
+        const SizedBox(height: 4),
+        Text(agreedShareText(a.sellerSharePct, a.bidValueMnt),
+            style: style.copyWith(fontWeight: FontWeight.w600)),
+        if (a.guaranteeMnt > 0)
+          Text('Баталгаат доод дүн: ${mntText(a.guaranteeMnt)}', style: style),
+        if (desired != null) Text(desired, style: style),
       ]),
     );
   }

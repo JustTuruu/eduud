@@ -30,3 +30,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    # «₮» (U+20AE) тэмдэгтийг Roboto/Flutter web-ийн default фонт агуулдаггүй тул
+    # зөвхөн энэ нэг glyph-ийг DejaVu Sans-аас subset хийж fallback болгосон.
+    - family: MntSymbol
+      fonts:
+        - asset: assets/fonts/MntSymbol.ttf

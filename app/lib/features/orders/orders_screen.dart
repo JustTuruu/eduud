@@ -198,8 +198,7 @@ class _OrderRowState extends ConsumerState<_OrderRow> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                      o.auctionTitle,
+                  Text(o.auctionTitle,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

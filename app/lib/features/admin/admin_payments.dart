@@ -21,26 +21,33 @@ class AdminPaymentsScreen extends ConsumerWidget {
       AdminPageHeader(
         title: 'Төлбөр',
         subtitle: 'Сүүлийн 200 төлбөр',
-        actions: [
-          AdminSegments<String>(
-            options: const [
-              ('', 'Бүгд'),
-              ('topup', 'Эрх авалт'),
-              ('order', 'Барааны төлбөр'),
-            ],
-            value: kind,
-            onChanged: (v) => ref.read(_payKindProvider.notifier).state = v,
-          ),
-          AdminSegments<String>(
-            options: const [
-              ('', 'Бүгд'),
-              ('paid', 'Төлсөн'),
-              ('pending', 'Хүлээгдэж буй'),
-            ],
-            value: status,
-            onChanged: (v) => ref.read(_payStatusProvider.notifier).state = v,
-          ),
-        ],
+      ),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            AdminSegments<String>(
+              options: const [
+                ('', 'Бүгд'),
+                ('topup', 'Эрх авалт'),
+                ('order', 'Барааны төлбөр'),
+              ],
+              value: kind,
+              onChanged: (v) => ref.read(_payKindProvider.notifier).state = v,
+            ),
+            AdminSegments<String>(
+              options: const [
+                ('', 'Бүгд'),
+                ('paid', 'Төлсөн'),
+                ('pending', 'Хүлээгдэж буй'),
+              ],
+              value: status,
+              onChanged: (v) => ref.read(_payStatusProvider.notifier).state = v,
+            ),
+          ],
+        ),
       ),
       pays.when(
         loading: () => const AdminListSkeleton(),

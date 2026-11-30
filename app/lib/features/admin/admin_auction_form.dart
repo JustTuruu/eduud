@@ -141,6 +141,9 @@ class _AuctionFormState extends ConsumerState<AuctionForm> {
     _desc.text = jStr(a, 'description');
     _price.text = '${jInt(a, 'startPrice')}';
     _inc.text = '${jInt(a, 'increment')}';
+    // Хүсэлтийн хүссэн үнэ (жагсаалтын requestStartPrice) → break-even зорилт.
+    final wanted = jInt(a, 'requestStartPrice');
+    if (wanted > 0) _target.text = '$wanted';
     _soft.text = '${jInt(a, 'softCloseSec')}';
     _extend.text = '${jInt(a, 'extendSec')}';
     _start = DateTime.tryParse(jStr(a, 'startsAt'))?.toLocal();
