@@ -362,6 +362,16 @@ class _WalletCard extends StatelessWidget {
                       fontFeatures: const [FontFeature.tabularFigures()],
                     )),
               ]),
+              const SizedBox(height: 8),
+              Row(children: [
+                Expanded(
+                  child: Text('Оноо ${user.spentPoints}',
+                      style: TextStyle(fontSize: 14, color: AppColors.inkSoft)),
+                ),
+                if (user.pointsHint.isNotEmpty)
+                  Text(user.pointsHint,
+                      style: TextStyle(fontSize: 12, color: AppColors.muted)),
+              ]),
               const SizedBox(height: 16),
               PrimaryButton(
                 label: 'Эрх авах',

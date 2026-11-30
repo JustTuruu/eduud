@@ -2,6 +2,7 @@ package mn.eduud.requests;
 
 import java.util.List;
 import java.util.Map;
+import mn.eduud.buynow.BuyNowRules;
 import mn.eduud.common.ApiException;
 import mn.eduud.common.Ids;
 import mn.eduud.common.Rows;
@@ -23,7 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class AuctionRequestsController {
   static final String COLUMNS =
-      "id, title, description, category, start_price, preferred_date, other_info, status::text AS status, admin_note,"
+      "id, title, description, category, start_price, buy_now_price, preferred_date, other_info, status::text AS status, admin_note,"
           + " confirm_deadline, owner_note, created_at, updated_at";
 
   private final JdbcClient db;
@@ -43,7 +44,9 @@ public class AuctionRequestsController {
       Long startPrice,
       String preferredDate,
       String otherInfo,
-      Boolean draft) {}
+      Boolean draft,
+      /** Эзний санал болгосон «шууд авах» үнэ (заавал биш) */
+      Long buyNowPrice) {}
 
   /** Бүх талбар заавал биш: null бол хэвээр үлдэнэ. */
   public record UpdateRequestDto(
@@ -53,7 +56,8 @@ public class AuctionRequestsController {
       Long startPrice,
       String preferredDate,
       String otherInfo,
-      Boolean submit) {}
+      Boolean submit,
+      Long buyNowPrice) {}
 
   public record DecisionDto(String status, String note) {}
 
@@ -71,12 +75,13 @@ public class AuctionRequestsController {
     String preferredDate = AuctionRequestRules.validateOptional(dto.preferredDate(), "Хүссэн огноо");
     String otherInfo = AuctionRequestRules.validateOptional(dto.otherInfo(), "Бусад мэдээлэл");
     String status = AuctionRequestRules.initialStatus(dto.draft());
+    Integer buyNowPrice = BuyNowRules.validatePrice(dto.buyNowPrice());
     return db.sql(
             "INSERT INTO auction_requests (id, user_id, title, description, category, start_price,"
-                + " preferred_date, other_info, status)"
-                + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS \"AuctionRequestStatus\"))"
+                + " preferred_date, other_info, status, buy_now_price)"
+                + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS \"AuctionRequestStatus\"), ?)"
                 + " RETURNING " + COLUMNS)
-        .params(Ids.uuid(), user.id(), title, description, category, startPrice, preferredDate, otherInfo, status)
+        .params(Ids.uuid(), user.id(), title, description, category, startPrice, preferredDate, otherInfo, status, buyNowPrice)
         .query(rows.camel())
         .single();
   }
@@ -128,11 +133,12 @@ public class AuctionRequestsController {
     return db.sql(
             "UPDATE auction_requests SET title = COALESCE(?, title), description = COALESCE(?, description),"
                 + " category = COALESCE(?, category), start_price = COALESCE(?, start_price),"
+                + " buy_now_price = COALESCE(?, buy_now_price),"
                 + " preferred_date = COALESCE(?, preferred_date), other_info = COALESCE(?, other_info),"
                 + " status = CAST(? AS \"AuctionRequestStatus\"), updated_at = now()"
                 + " WHERE id = ? AND user_id = ? AND status IN ('draft', 'info_requested')"
                 + " RETURNING " + COLUMNS)
-        .params(title, description, category, startPrice, preferredDate, otherInfo, status, id, user.id())
+        .params(title, description, category, startPrice, BuyNowRules.validatePrice(dto.buyNowPrice()), preferredDate, otherInfo, status, id, user.id())
         .query(rows.camel())
         .optional()
         .orElseThrow(() -> ApiException.conflict("Энэ төлөвт хүсэлтийг засах боломжгүй."));
@@ -173,7 +179,7 @@ public class AuctionRequestsController {
   @GetMapping("/admin/auction-requests")
   public List<Map<String, Object>> adminList(@RequestParam(required = false) String status) {
     String sql =
-        "SELECT r.id, r.user_id, r.title, r.description, r.category, r.start_price, r.preferred_date,"
+        "SELECT r.id, r.user_id, r.title, r.description, r.category, r.start_price, r.buy_now_price, r.preferred_date,"
             + " r.other_info, r.status::text AS status, r.admin_note, r.owner_note, r.confirm_deadline,"
             + " r.created_at, r.updated_at,"
             + " (SELECT a.id FROM auctions a WHERE a.request_id = r.id) AS auction_id,"

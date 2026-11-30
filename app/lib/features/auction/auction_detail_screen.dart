@@ -20,6 +20,8 @@ import '../auth/auth_controller.dart';
 import '../home/auction_tiles.dart' show ArtPlaceholder;
 import '../requests/request_logic.dart';
 import 'consent_sheet.dart';
+import 'buy_now_sheet.dart';
+import '../orders/orders_screen.dart' show startOrderPayment;
 import '../home/auction_timing.dart';
 import 'image_peek.dart';
 import '../wallet/sub_page.dart' show GroupSection;
@@ -88,6 +90,23 @@ class AuctionDetailController
     socket.on('bid_placed', onBid);
     socket.on('auction_extended', onExtended);
     socket.on('auction_ended', onEnded);
+    // Шууд авагдсан бол нээлттэй дэлгэц шинэчлэгдэнэ; төлөөгүйгээс буцвал дахин татна
+    void onSold(dynamic data) {
+      final d = data as Map<String, dynamic>;
+      if (d['auctionId'] != auctionId) return;
+      final current = state.valueOrNull;
+      if (current == null) return;
+      state = AsyncData(current.copyWith(status: 'sold'));
+    }
+
+    void onReopened(dynamic data) {
+      final d = data as Map<String, dynamic>;
+      if (d['auctionId'] != auctionId) return;
+      unawaited(reload());
+    }
+
+    socket.on('auction_sold', onSold);
+    socket.on('auction_reopened', onReopened);
     // Нэвтрээгүй зочин (landing-оос орж ирсэн) ч realtime үнэ/хугацааг
     // харна: token-гүй холболт нээлттэй room-д орж чадна. Холбогдсоны
     // дараа join илгээнэ — холбогдохоос өмнө emit хийвэл алдагдана.
@@ -105,6 +124,8 @@ class AuctionDetailController
       socket.off('bid_placed', onBid);
       socket.off('auction_extended', onExtended);
       socket.off('auction_ended', onEnded);
+      socket.off('auction_sold', onSold);
+      socket.off('auction_reopened', onReopened);
       socket.off('connect', onConnect);
     });
 
@@ -183,6 +204,19 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen> {
     } finally {
       if (mounted) setState(() => _bidding = false);
     }
+  }
+
+  /// «Шууд авах» sheet → захиалга үүсвэл ердийн төлбөрийн урсгал руу.
+  Future<void> _buyNow() async {
+    final orderId = await showAppSheet<String>(
+      context,
+      builder: (_) => BuyNowSheet(auctionId: widget.auctionId),
+    );
+    ref.invalidate(buyNowQuoteProvider(widget.auctionId));
+    unawaited(ref.read(authProvider.notifier).refreshProfile());
+    if (orderId == null || !mounted) return;
+    await startOrderPayment(context, ref, orderId);
+    if (mounted) context.go('/orders');
   }
 
   void _showToast(String message) {
@@ -288,24 +322,29 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen> {
     final info = <Widget>[
       _StatusLine(auction: a, ended: ended, iWon: iWon),
       const SizedBox(height: 12),
-      if (!ended || a.lastBidder != null)
+      if (a.status != 'sold' && (!ended || a.lastBidder != null))
         Align(
           alignment: Alignment.centerLeft,
           child: AnimatedPrice(amount: a.currentPrice, fontSize: 34),
         ),
+      if (a.canBuyNow(meId)) ...[
+        const SizedBox(height: 14),
+        _BuyNowTile(price: a.buyNowPrice!, onTap: _buyNow),
+      ],
       if (bidSpendText(a.bidCount) != null) ...[
         const SizedBox(height: 6),
         Text(bidSpendText(a.bidCount)!,
             style: TextStyle(fontSize: 12, color: AppColors.muted)),
       ],
       const SizedBox(height: 16),
-      TimingCard(
-        auction: a,
-        offsetMs: controller.serverOffsetMs,
-        onFinished: () => Future.delayed(const Duration(seconds: 2), () {
-          if (mounted) unawaited(controller.reload());
-        }),
-      ),
+      if (a.status != 'sold')
+        TimingCard(
+          auction: a,
+          offsetMs: controller.serverOffsetMs,
+          onFinished: () => Future.delayed(const Duration(seconds: 2), () {
+            if (mounted) unawaited(controller.reload());
+          }),
+        ),
       if (ended && meId != null && !iWon) _CreditEarnedLine(auctionId: a.id),
       if (ended && iWon) ...[
         const SizedBox(height: 20),
@@ -383,6 +422,53 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// «Шууд авах» хоёрдогч үйлдэл: бүтэн өргөнтэй мөр — зүүн талд нэр, баруун талд үнэ.
+class _BuyNowTile extends StatelessWidget {
+  const _BuyNowTile({required this.price, required this.onTap});
+
+  final int price;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Шууд авах ${formatMnt(price)}',
+      child: AnimatedPressable(
+        onPressed: onTap,
+        scale: 0.98,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(color: AppColors.borderHi),
+          ),
+          child: Row(children: [
+            Icon(LucideIcons.zap, size: 18, color: AppColors.accent),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text('Шууд авах',
+                  style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.ink)),
+            ),
+            Text(formatMnt(price),
+                style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.ink,
+                    fontFeatures: const [FontFeature.tabularFigures()])),
+            const SizedBox(width: 6),
+            Icon(LucideIcons.chevronRight, size: 18, color: AppColors.muted),
+          ]),
+        ),
       ),
     );
   }
@@ -653,6 +739,9 @@ class _StatusLine extends StatelessWidget {
         text = 'Ялагч байхгүй';
         icon = null;
       }
+    } else if (a.status == 'sold') {
+      icon = LucideIcons.zap;
+      text = 'Шууд зарагдсан';
     } else if (a.status == 'live') {
       text = a.lastBidder != null
           ? 'Тэргүүлж байна: ${a.lastBidder!.name}'

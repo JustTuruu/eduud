@@ -110,7 +110,7 @@ public class SettlementService {
     String auctionId = (String) o.get("auctionId");
     Map<String, Object> s =
         db.sql(
-                "SELECT seller_id, total_bids, paid_bids, bid_value_mnt, seller_share_pct, guarantee_mnt"
+                "SELECT seller_id, kind, total_bids, paid_bids, bid_value_mnt, seller_share_pct, guarantee_mnt, seller_payout_mnt"
                     + " FROM auction_settlements WHERE auction_id = ? AND payout_status = 'awaiting_buyer' FOR UPDATE")
             .param(auctionId)
             .query(rows.camel())
@@ -118,6 +118,19 @@ public class SettlementService {
             .orElse(null);
     if (s == null) return null;
     long finalPrice = ((Number) o.get("finalPrice")).longValue();
+    if ("buy_now".equals(s.get("kind"))) {
+      // Шууд авалт: олгох дүн тогтмол (үнэ × 80%), төлсөн дүн = үнэ - хөнгөлөлт
+      long fixedPayout = ((Number) s.get("sellerPayoutMnt")).longValue();
+      long buyNowNet = RevenueRules.platformNet(0, 0, finalPrice, fixedPayout, cfg.paymentFeePct(), cfg.vatPct());
+      int m =
+          db.sql(
+                  "UPDATE auction_settlements SET final_price_collected = ?, platform_net_mnt = ?,"
+                      + " payout_status = 'ready', updated_at = now()"
+                      + " WHERE auction_id = ? AND payout_status = 'awaiting_buyer'")
+              .params(finalPrice, buyNowNet, auctionId)
+              .update();
+      return m == 0 ? null : new Notice((String) s.get("sellerId"), auctionId, "ready", fixedPayout);
+    }
     long total = ((Number) s.get("totalBids")).longValue();
     long paid = ((Number) s.get("paidBids")).longValue();
     int share = ((Number) s.get("sellerSharePct")).intValue();
@@ -169,7 +182,7 @@ public class SettlementService {
         "SELECT s.auction_id, s.seller_id, s.total_bids, s.paid_bids, s.bonus_bids, s.final_price,"
             + " s.final_price_collected, s.bid_value_mnt, s.seller_share_pct, s.guarantee_mnt,"
             + " s.seller_bid_share_mnt, s.guarantee_topup_mnt, s.seller_payout_mnt, s.platform_net_mnt,"
-            + " s.credit_issued_mnt, s.payout_status, s.paid_at, s.payout_note, s.created_at, s.updated_at,"
+            + " s.credit_issued_mnt, s.kind, s.payout_status, s.paid_at, s.payout_note, s.created_at, s.updated_at,"
             + " a.title AS auction_title,"
             + " json_build_object('id', u.id, 'name', u.name, 'phone', u.phone) AS seller"
             + " FROM auction_settlements s JOIN auctions a ON a.id = s.auction_id JOIN users u ON u.id = s.seller_id";

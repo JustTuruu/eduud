@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import mn.eduud.buynow.BuyNowRules;
 import mn.eduud.common.ApiException;
 import mn.eduud.common.Rows;
 import mn.eduud.common.auth.AuthAnnotations.CurrentUser;
@@ -50,13 +51,16 @@ public class UsersController {
     Map<String, Object> u =
         db.sql(
                 "SELECT u.id, u.phone, u.name, u.avatar_url, u.role, COALESCE(w.balance + w.bonus_tokens, 0) AS balance,"
-                    + " COALESCE(w.bonus_tokens, 0) AS bonus_tokens, COALESCE(w.credit_mnt, 0) AS credit_mnt"
+                    + " COALESCE(w.bonus_tokens, 0) AS bonus_tokens, COALESCE(w.credit_mnt, 0) AS credit_mnt,"
+                    + " COALESCE(w.spent_points, 0) AS spent_points"
                     + " FROM users u LEFT JOIN wallets w ON w.user_id = u.id WHERE u.id = ?")
             .param(user.id())
             .query(rows.camel())
             .optional()
             .orElseThrow(() -> ApiException.notFound("Хэрэглэгч олдсонгүй"));
-    return u;
+    Map<String, Object> res = new LinkedHashMap<>(u);
+    res.putAll(BuyNowRules.pointsInfo(((Number) u.get("spentPoints")).intValue()));
+    return res;
   }
 
   @PatchMapping

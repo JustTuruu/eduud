@@ -102,7 +102,9 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                   _Balance(
                       balance: user?.balance ?? 0,
                       bonus: user?.bonusTokens ?? 0,
-                      creditMnt: user?.creditMnt ?? 0),
+                      creditMnt: user?.creditMnt ?? 0,
+                      points: user?.spentPoints ?? 0,
+                      pointsHint: user?.pointsHint ?? ''),
                   const SizedBox(height: 28),
                   packages.when(
                     loading: () => const Skeleton(height: 176, radius: 16),
@@ -150,7 +152,16 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
 
 /// Одоогийн үлдэгдэл — дэлгэцийн гол тоо.
 class _Balance extends StatelessWidget {
-  const _Balance({required this.balance, this.bonus = 0, this.creditMnt = 0});
+  const _Balance(
+      {required this.balance,
+      this.bonus = 0,
+      this.creditMnt = 0,
+      this.points = 0,
+      this.pointsHint = ''});
+
+  /// Зарцуулсан токены оноо ба дараагийн шатны hint («10% · 150 оноо»).
+  final int points;
+  final String pointsHint;
 
   /// Нийт эрх (төлбөртэй + урамшууллын).
   final int balance;
@@ -188,6 +199,16 @@ class _Balance extends StatelessWidget {
               style: TextStyle(fontSize: 13, color: AppColors.muted)),
           const SizedBox(height: 4),
           Text(formatMnt(creditMnt), style: AppTheme.price(size: 26)),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(
+              child: Text('Оноо $points',
+                  style: TextStyle(fontSize: 14, color: AppColors.inkSoft)),
+            ),
+            if (pointsHint.isNotEmpty)
+              Text(pointsHint,
+                  style: TextStyle(fontSize: 12, color: AppColors.muted)),
+          ]),
         ],
       ),
     );

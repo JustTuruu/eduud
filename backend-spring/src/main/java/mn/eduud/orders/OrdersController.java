@@ -44,7 +44,7 @@ public class OrdersController {
   public List<Map<String, Object>> myOrders(@CurrentUser AuthUser user) {
     return db.sql(
             "SELECT o.id, o.auction_id, o.winner_id, o.final_price, o.pay_deadline, o.status, o.delivery_info,"
-                + " o.prize_place, o.prize_title, o.credit_applied,"
+                + " o.prize_place, o.prize_title, o.credit_applied, o.buy_now, o.discount_mnt, o.points_used,"
                 + " GREATEST(o.final_price - o.credit_applied, 0) AS amount_due, o.created_at, o.updated_at,"
                 + " json_build_object('id', a.id, 'title', a.title, 'images', a.images) AS auction"
                 + " FROM orders o JOIN auctions a ON a.id = o.auction_id WHERE o.winner_id = ?"

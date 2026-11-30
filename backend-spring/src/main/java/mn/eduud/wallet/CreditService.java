@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import mn.eduud.buynow.BuyNowRules;
 import mn.eduud.common.Ids;
 import mn.eduud.common.Rows;
 import mn.eduud.config.AppProperties;
@@ -79,7 +80,7 @@ public class CreditService {
         s -> {
           Map<String, Object> o =
               db.sql(
-                      "SELECT final_price, credit_applied FROM orders"
+                      "SELECT final_price, credit_applied, buy_now FROM orders"
                           + " WHERE id = ? AND winner_id = ? AND status = 'pending' FOR UPDATE")
                   .params(orderId, userId)
                   .query(rows.camel())
@@ -94,7 +95,9 @@ public class CreditService {
                   .query(Integer.class)
                   .optional()
                   .orElse(0);
-          int x = CreditRules.reserveAmount(credit, finalPrice, applied);
+          // Давхар хөнгөлөлтгүй: шууд авалтын захиалгад кредит хасагдахгүй (оноогоор хөнгөлсөн)
+          boolean buyNow = Boolean.TRUE.equals(o.get("buyNow"));
+          int x = buyNow ? 0 : CreditRules.reserveAmount(credit, finalPrice, applied);
           if (x > 0) {
             int ok =
                 db.sql(
@@ -146,7 +149,7 @@ public class CreditService {
   /** wallet_updated event-ийн payload: balance = төлбөртэй + урамшууллын эрх. */
   public Map<String, Object> walletPayload(String userId) {
     Map<String, Object> w =
-        db.sql("SELECT balance, bonus_tokens, credit_mnt FROM wallets WHERE user_id = ?")
+        db.sql("SELECT balance, bonus_tokens, credit_mnt, spent_points FROM wallets WHERE user_id = ?")
             .param(userId)
             .query(rows.camel())
             .optional()
@@ -157,6 +160,7 @@ public class CreditService {
     m.put("balance", balance + bonus);
     m.put("bonusTokens", bonus);
     m.put("creditMnt", w == null ? 0 : ((Number) w.get("creditMnt")).intValue());
+    m.putAll(BuyNowRules.pointsInfo(w == null ? 0 : ((Number) w.get("spentPoints")).intValue()));
     return m;
   }
 }

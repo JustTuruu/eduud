@@ -258,7 +258,7 @@ public class RequestTermsService {
     Map<String, Map<String, Object>> byRequest = new HashMap<>();
     db.sql(
             "SELECT a.request_id, a.id, a.status::text AS status, a.title, a.starts_at, a.ends_at, a.hard_close_at,"
-                + " a.start_price, a.increment, a.seller_share_pct, a.guarantee_mnt, a.bid_value_mnt, a.bid_count,"
+                + " a.start_price, a.increment, a.seller_share_pct, a.guarantee_mnt, a.bid_value_mnt, a.buy_now_price, a.bid_count,"
                 + " a.current_price, a.category_id, s.auction_id AS settlement_auction_id, s.seller_payout_mnt,"
                 + " s.payout_status, s.paid_at, s.payout_note, s.seller_bid_share_mnt, s.guarantee_topup_mnt,"
                 + " s.final_price_collected, s.total_bids"
@@ -327,6 +327,7 @@ public class RequestTermsService {
     o.put("increment", a.get("increment"));
     o.put("sellerSharePct", share);
     o.put("guaranteeMnt", g);
+    o.put("buyNowPrice", a.get("buyNowPrice"));
     o.put("bidValueMnt", v);
     o.put("bidCount", a.get("bidCount"));
     o.put("currentPrice", a.get("currentPrice"));

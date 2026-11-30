@@ -189,6 +189,8 @@ class _RequestDetailState extends ConsumerState<_RequestDetail> {
       _row('Хэрэглэгч', '${jStr(u, 'name')} · ${jStr(u, 'phone')}'),
       _row('Ангилал', jStr(r, 'category')),
       _row('Эзний хүссэн дүн', fmtMnt(jInt(r, 'startPrice'))),
+      if (jInt(r, 'buyNowPrice') > 0)
+        _row('Шууд авах үнэ', fmtMnt(jInt(r, 'buyNowPrice'))),
       _row('Хүссэн огноо', jStr(r, 'preferredDate')),
       _row('Илгээсэн', fmtDate(r['createdAt'])),
       const Divider(),

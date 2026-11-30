@@ -110,6 +110,42 @@ class OrdersScreen extends ConsumerWidget {
   }
 }
 
+/// Захиалгын төлбөрийг эхлүүлнэ: нэхэмжлэх үүсгэж invoice sheet нээнэ (хожсон болон шууд авсан захиалгад ижил).
+Future<void> startOrderPayment(
+    BuildContext context, WidgetRef ref, String orderId) async {
+  try {
+    final res = await ref.read(dioProvider).post('/orders/$orderId/pay');
+    if (!context.mounted) return;
+    final data = res.data as Map<String, dynamic>;
+    // Кредит бүх үнийг нөхсөн бол нэхэмжлэхгүйгээр шууд төлөгдсөн болно
+    if (data['status'] == 'paid') {
+      ref.invalidate(ordersProvider);
+      unawaited(ref.read(authProvider.notifier).refreshProfile());
+      showTopToast(context, 'Төлөгдлөө', kind: TopToastKind.success);
+      return;
+    }
+    final invoice = TopupInvoice.fromJson(data);
+    // Нөөцөлсөн кредит захиалгад бүртгэгдсэн тул жагсаалт, профайлыг шинэчилнэ
+    ref.invalidate(ordersProvider);
+    unawaited(ref.read(authProvider.notifier).refreshProfile());
+    final paid = await showInvoiceSheet(
+      context,
+      invoice: invoice,
+      checkPath: '/orders/$orderId/payments/${invoice.paymentId}/check',
+    );
+    if (!context.mounted) return;
+    if (paid == true) {
+      ref.invalidate(ordersProvider);
+      unawaited(ref.read(authProvider.notifier).refreshProfile());
+      showTopToast(context, 'Төлөгдлөө', kind: TopToastKind.success);
+    }
+  } catch (e) {
+    if (context.mounted) {
+      showTopToast(context, apiErrorMessage(e), kind: TopToastKind.error);
+    }
+  }
+}
+
 /// Хожсон барааны мөр — зураг, нэр, үнэ, төлөв; төлөх шаардлагатай үед товчтой.
 class _OrderRow extends ConsumerStatefulWidget {
   const _OrderRow({required this.order});
@@ -125,46 +161,8 @@ class _OrderRowState extends ConsumerState<_OrderRow> {
 
   Future<void> _pay() async {
     setState(() => _paying = true);
-    try {
-      final res =
-          await ref.read(dioProvider).post('/orders/${widget.order.id}/pay');
-      if (!mounted) return;
-      final data = res.data as Map<String, dynamic>;
-      // Кредит бүх үнийг нөхсөн бол нэхэмжлэхгүйгээр шууд төлөгдсөн болно
-      if (data['status'] == 'paid') {
-        ref.invalidate(ordersProvider);
-        unawaited(ref.read(authProvider.notifier).refreshProfile());
-        if (mounted) {
-          showTopToast(context, 'Төлөгдлөө', kind: TopToastKind.success);
-        }
-        return;
-      }
-      final invoice = TopupInvoice.fromJson(data);
-      // Нөөцөлсөн кредит захиалгад бүртгэгдсэн тул жагсаалт, профайлыг шинэчилнэ
-      ref.invalidate(ordersProvider);
-      unawaited(ref.read(authProvider.notifier).refreshProfile());
-      if (!mounted) return;
-      final paid = await showInvoiceSheet(
-        context,
-        invoice: invoice,
-        checkPath:
-            '/orders/${widget.order.id}/payments/${invoice.paymentId}/check',
-      );
-      if (!mounted) return;
-      if (paid == true) {
-        ref.invalidate(ordersProvider);
-        unawaited(ref.read(authProvider.notifier).refreshProfile());
-        if (mounted) {
-          showTopToast(context, 'Төлөгдлөө', kind: TopToastKind.success);
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        showTopToast(context, apiErrorMessage(e), kind: TopToastKind.error);
-      }
-    } finally {
-      if (mounted) setState(() => _paying = false);
-    }
+    await startOrderPayment(context, ref, widget.order.id);
+    if (mounted) setState(() => _paying = false);
   }
 
   @override
@@ -218,7 +216,19 @@ class _OrderRowState extends ConsumerState<_OrderRow> {
                 style: TextStyle(
                     fontSize: 13, fontWeight: FontWeight.w600, color: color)),
           ]),
-          if (pending && o.creditApplied > 0) ...[
+          if (o.buyNow) ...[
+            const SizedBox(height: 8),
+            Row(children: [
+              Icon(LucideIcons.zap, size: 14, color: AppColors.accent),
+              const SizedBox(width: 6),
+              Text(
+                  o.discountMnt > 0
+                      ? 'Шууд авсан · −${formatMnt(o.discountMnt)}'
+                      : 'Шууд авсан',
+                  style: TextStyle(fontSize: 13, color: AppColors.accent)),
+            ]),
+          ],
+          if (pending && !o.buyNow && o.creditApplied > 0) ...[
             const SizedBox(height: 10),
             _CreditLines(order: o),
           ] else if (pending && availableCredit > 0) ...[

@@ -639,6 +639,11 @@ class _TermsCard extends StatelessWidget {
           Text('Баталгаат доод дүн: ${mntText(a.guaranteeMnt)}',
               style: TextStyle(fontSize: 14, color: AppColors.ink)),
         ],
+        if (buyNowText(a.buyNowPrice) != null) ...[
+          const SizedBox(height: 4),
+          Text(buyNowText(a.buyNowPrice)!,
+              style: TextStyle(fontSize: 14, color: AppColors.ink)),
+        ],
         if (desiredPriceText(request, a) != null) ...[
           const SizedBox(height: 4),
           Text(desiredPriceText(request, a)!,
@@ -710,6 +715,8 @@ class _AgreedTerms extends StatelessWidget {
             style: style.copyWith(fontWeight: FontWeight.w600)),
         if (a.guaranteeMnt > 0)
           Text('Баталгаат доод дүн: ${mntText(a.guaranteeMnt)}', style: style),
+        if (buyNowText(a.buyNowPrice) != null)
+          Text(buyNowText(a.buyNowPrice)!, style: style),
         if (desired != null) Text(desired, style: style),
       ]),
     );
@@ -961,6 +968,10 @@ class _RequestFormPageState extends ConsumerState<_RequestFormPage> {
       text: widget.initial?.startPrice == null
           ? ''
           : _ThousandsFormatter.group('${widget.initial!.startPrice}'));
+  late final _buyNow = TextEditingController(
+      text: widget.initial?.buyNowPrice == null
+          ? ''
+          : _ThousandsFormatter.group('${widget.initial!.buyNowPrice}'));
   late final _preferred =
       TextEditingController(text: widget.initial?.preferredDate);
   late final _other = TextEditingController(text: widget.initial?.otherInfo);
@@ -982,6 +993,7 @@ class _RequestFormPageState extends ConsumerState<_RequestFormPage> {
   bool get _editing => widget.initial != null;
 
   String get _priceDigits => _price.text.replaceAll(RegExp(r'\D'), '');
+  String get _buyNowDigits => _buyNow.text.replaceAll(RegExp(r'\D'), '');
 
   String? get _titleError =>
       _titleTouched ? RequestValidators.title(_title.text) : null;
@@ -996,6 +1008,7 @@ class _RequestFormPageState extends ConsumerState<_RequestFormPage> {
     return v(_title.text) != v(i?.title) ||
         v(_description.text) != v(i?.description) ||
         _priceDigits != (i?.startPrice?.toString() ?? '') ||
+        _buyNowDigits != (i?.buyNowPrice?.toString() ?? '') ||
         v(_preferred.text) != v(i?.preferredDate) ||
         v(_other.text) != v(i?.otherInfo) ||
         _category != i?.category;
@@ -1008,7 +1021,14 @@ class _RequestFormPageState extends ConsumerState<_RequestFormPage> {
   @override
   void initState() {
     super.initState();
-    for (final c in [_title, _description, _price, _preferred, _other]) {
+    for (final c in [
+      _title,
+      _description,
+      _price,
+      _buyNow,
+      _preferred,
+      _other
+    ]) {
       c.addListener(_rebuild);
     }
     _titleFocus.addListener(() {
@@ -1024,7 +1044,14 @@ class _RequestFormPageState extends ConsumerState<_RequestFormPage> {
 
   @override
   void dispose() {
-    for (final c in [_title, _description, _price, _preferred, _other]) {
+    for (final c in [
+      _title,
+      _description,
+      _price,
+      _buyNow,
+      _preferred,
+      _other
+    ]) {
       c.dispose();
     }
     _titleFocus.dispose();
@@ -1058,6 +1085,8 @@ class _RequestFormPageState extends ConsumerState<_RequestFormPage> {
       'description': _description.text.trim(),
       if (_category != null) 'category': _category,
       if (_priceDigits.isNotEmpty) 'startPrice': int.parse(_priceDigits),
+      if ((int.tryParse(_buyNowDigits) ?? 0) > 0)
+        'buyNowPrice': int.parse(_buyNowDigits),
       if (opt(_preferred) != null) 'preferredDate': opt(_preferred),
       if (opt(_other) != null) 'otherInfo': opt(_other),
     };
@@ -1202,6 +1231,26 @@ class _RequestFormPageState extends ConsumerState<_RequestFormPage> {
                     child: _plainField(
                       controller: _price,
                       focusNode: _priceFocus,
+                      hint: '0',
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(12),
+                        _ThousandsFormatter(),
+                      ],
+                    ),
+                  ),
+                  Text('₮',
+                      style: TextStyle(fontSize: 17, color: AppColors.muted)),
+                ]),
+              ),
+              const SizedBox(height: 12),
+              _FieldCard(
+                label: 'Шууд авах үнэ (заавал биш)',
+                child: Row(children: [
+                  Expanded(
+                    child: _plainField(
+                      controller: _buyNow,
                       hint: '0',
                       keyboardType: TextInputType.number,
                       inputFormatters: [

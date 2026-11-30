@@ -188,6 +188,7 @@ StatusPill pillFor(String status) {
     'ended' => ('Дууссан', PillTone.orange),
     'settled' => ('Шийдвэрлэсэн', PillTone.gray),
     'cancelled' => ('Цуцлагдсан', PillTone.red),
+    'sold' => ('Шууд зарагдсан', PillTone.green),
     'pending' => ('Шинэ', PillTone.orange),
     'reviewing' => ('Хянаж байна', PillTone.blue),
     'info_requested' => ('Мэдээлэл хүссэн', PillTone.orange),

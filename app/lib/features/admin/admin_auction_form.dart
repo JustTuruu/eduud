@@ -101,6 +101,7 @@ class _AuctionFormState extends ConsumerState<AuctionForm> {
   late final _extend = TextEditingController(text: '30');
   late final _share = TextEditingController(text: '40');
   late final _guarantee = TextEditingController(text: '0');
+  final _buyNow = TextEditingController();
   late final _target = TextEditingController();
   final List<TextEditingController> _images = [];
   final List<_Round> _rounds = [];
@@ -129,6 +130,8 @@ class _AuctionFormState extends ConsumerState<AuctionForm> {
         if (p > 0) {
           _target.text = '$p'; // хүссэн үнэ → эзний зорилт
         }
+        final b = jInt(r, 'buyNowPrice');
+        if (b > 0) _buyNow.text = '$b'; // эзний санал болгосон шууд авах үнэ
       }
       return;
     }
@@ -136,6 +139,7 @@ class _AuctionFormState extends ConsumerState<AuctionForm> {
       _share.text = '${jInt(a, 'sellerSharePct')}';
     }
     _guarantee.text = '${jInt(a, 'guaranteeMnt')}';
+    if (jInt(a, 'buyNowPrice') > 0) _buyNow.text = '${jInt(a, 'buyNowPrice')}';
     _title.text = jStr(a, 'title');
     _desc.text = jStr(a, 'description');
     _price.text = '${jInt(a, 'startPrice')}';
@@ -179,6 +183,7 @@ class _AuctionFormState extends ConsumerState<AuctionForm> {
       _extend,
       _share,
       _guarantee,
+      _buyNow,
       _target,
       ..._images
     ]) {
@@ -242,6 +247,17 @@ class _AuctionFormState extends ConsumerState<AuctionForm> {
     }
     body['sellerSharePct'] = share;
     body['guaranteeMnt'] = guarantee;
+    final buyNowText = _buyNow.text.trim();
+    final buyNow = int.tryParse(buyNowText);
+    if (buyNowText.isNotEmpty && (buyNow == null || buyNow <= 0)) {
+      return 'Шууд авах үнийг зөв бичнэ үү.';
+    }
+    // Засахдаа хоосон болговол 0 илгээж устгана; шинэд хоосон бол илгээхгүй
+    if (buyNow != null) {
+      body['buyNowPrice'] = buyNow;
+    } else if (widget.initial != null) {
+      body['buyNowPrice'] = 0;
+    }
     final images = [
       for (final c in _images)
         if (c.text.trim().isNotEmpty) c.text.trim()
@@ -471,6 +487,12 @@ class _AuctionFormState extends ConsumerState<AuctionForm> {
             child: TextField(
                 controller: _guarantee, keyboardType: TextInputType.number)),
       ),
+      FieldLabel('Шууд авах үнэ (₮)',
+          hint: sellerPayoutHint(_buyNow.text) ?? 'Заавал биш',
+          child: TextField(
+              controller: _buyNow,
+              onChanged: (_) => setState(() {}),
+              keyboardType: TextInputType.number)),
       const Padding(
         padding: EdgeInsets.only(bottom: 10),
         child: Text(

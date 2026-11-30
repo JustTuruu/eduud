@@ -13,6 +13,7 @@ import java.util.Objects;
 import java.util.UUID;
 import mn.eduud.auctions.AuctionRounds;
 import mn.eduud.auctions.AuctionsService;
+import mn.eduud.buynow.BuyNowRules;
 import mn.eduud.categories.CategoriesService;
 import mn.eduud.common.ApiException;
 import mn.eduud.config.AppProperties;
@@ -47,22 +48,22 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/admin")
 public class AdminController {
   private static final List<String> AUCTION_STATUSES =
-      List.of("draft", "scheduled", "live", "ended", "settled", "cancelled");
+      List.of("draft", "scheduled", "live", "ended", "settled", "cancelled", "sold");
 
   /** auctions-ийн бүх багана + lastBidder {id,name} + order (Prisma include). */
   private static final String ADMIN_AUCTION_SELECT =
       "SELECT a.id, a.title, a.description, a.images, a.start_price, a.increment, a.soft_close_sec, a.extend_sec,"
           + " a.hard_close_at, a.starts_at, a.ends_at, a.current_price, a.bid_count, a.last_bidder_id, a.status,"
-          + " a.request_id, a.seller_id, a.seller_share_pct, a.guarantee_mnt, a.bid_value_mnt, r.status::text AS request_status, r.start_price AS request_start_price,"
+          + " a.request_id, a.seller_id, a.seller_share_pct, a.guarantee_mnt, a.bid_value_mnt, a.buy_now_price, r.status::text AS request_status, r.start_price AS request_start_price, r.buy_now_price AS request_buy_now_price,"
           + " a.created_by AS created_by_id, a.created_at, a.updated_at, a.rounds, a.category_id, c.name AS category_name,"
           + " CASE WHEN lb.id IS NULL THEN NULL ELSE json_build_object('id', lb.id, 'name', lb.name) END AS last_bidder,"
           + " CASE WHEN o.id IS NULL THEN NULL ELSE json_build_object('id', o.id, 'auctionId', o.auction_id,"
           + "   'winnerId', o.winner_id, 'finalPrice', o.final_price,"
           + "   'payDeadline', to_char(o.pay_deadline, 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"'), 'status', o.status,"
-          + "   'deliveryInfo', o.delivery_info,"
+          + "   'deliveryInfo', o.delivery_info, 'buyNow', o.buy_now, 'discountMnt', o.discount_mnt, 'pointsUsed', o.points_used,"
           + "   'createdAt', to_char(o.created_at, 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"'),"
           + "   'updatedAt', to_char(o.updated_at, 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"')) END AS \"order\""
-          + " FROM auctions a LEFT JOIN users lb ON lb.id = a.last_bidder_id LEFT JOIN orders o ON o.auction_id = a.id AND o.prize_place IS NULL"
+          + " FROM auctions a LEFT JOIN users lb ON lb.id = a.last_bidder_id LEFT JOIN orders o ON o.auction_id = a.id AND o.prize_place IS NULL AND NOT (o.buy_now AND o.status = 'expired')"
           + " LEFT JOIN categories c ON c.id = a.category_id LEFT JOIN auction_requests r ON r.id = a.request_id";
 
   private final JdbcClient db;
@@ -113,7 +114,9 @@ public class AdminController {
       /** Барааны эзний хувь s (20-60), байхгүй бол анхдагч (DEFAULT_SELLER_SHARE_PCT) */
       Integer sellerSharePct,
       /** Баталгаат доод дүн G (₮), байхгүй бол 0 */
-      @Min(0) Integer guaranteeMnt) {}
+      @Min(0) Integer guaranteeMnt,
+      /** «Шууд авах» үнэ (₮), нөхцөлийн нэг хэсэг; байхгүй бол шууд авах боломжгүй */
+      @Min(1) Integer buyNowPrice) {}
 
   public record UpdateAuctionDto(
       @Size(min = 3, max = 120) String title,
@@ -129,7 +132,9 @@ public class AdminController {
       List<AuctionRounds.Round> rounds,
       String categoryId,
       Integer sellerSharePct,
-      @Min(0) Integer guaranteeMnt) {}
+      @Min(0) Integer guaranteeMnt,
+      /** «Шууд авах» үнэ; 0 = устгана, байхгүй (null) бол өөрчлөхгүй */
+      @Min(0) Integer buyNowPrice) {}
 
   public record UpsertPackageDto(@NotNull @Min(1) Integer tokens, @NotNull @Min(100) Integer priceMnt, Boolean active, Integer sortOrder) {}
 
@@ -177,6 +182,10 @@ public class AdminController {
         RevenueRules.validateSharePct(
             dto.sellerSharePct() == null ? props.revenue().defaultSellerSharePct() : dto.sellerSharePct());
     long guarantee = RevenueRules.validateGuarantee(dto.guaranteeMnt() == null ? 0L : dto.guaranteeMnt().longValue());
+    Integer buyNowPrice = BuyNowRules.validatePrice(dto.buyNowPrice() == null ? null : dto.buyNowPrice().longValue());
+    if (buyNowPrice != null && buyNowPrice <= dto.startPrice()) {
+      throw ApiException.badRequest("Шууд авах үнэ эхлэх үнээс их байх ёстой.");
+    }
     String id = Ids.uuid();
     final Instant fStartsAt = startsAt;
     final Instant fEndsAt = endsAt;
@@ -203,8 +212,8 @@ public class AdminController {
     db.sql(
             "INSERT INTO auctions (id, title, description, images, start_price, increment, soft_close_sec, extend_sec,"
                 + " hard_close_at, starts_at, ends_at, current_price, status, created_by, updated_at, rounds, category_id, request_id,"
-                + " seller_id, seller_share_pct, guarantee_mnt, bid_value_mnt)"
-                + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, now(), CAST(? AS jsonb), ?, ?, ?, ?, ?, ?)")
+                + " seller_id, seller_share_pct, guarantee_mnt, bid_value_mnt, buy_now_price)"
+                + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, now(), CAST(? AS jsonb), ?, ?, ?, ?, ?, ?, ?)")
         .params(
             id,
             dto.title(),
@@ -225,7 +234,8 @@ public class AdminController {
             req.get("userId"),
             sharePct,
             guarantee,
-            props.revenue().bidValueMnt())
+            props.revenue().bidValueMnt(),
+            buyNowPrice)
         .update();
         });
     return auctionRow(id);
@@ -248,6 +258,10 @@ public class AdminController {
     Integer guarantee =
         dto.guaranteeMnt() == null ? null : (int) RevenueRules.validateGuarantee(dto.guaranteeMnt().longValue());
     if (dto.rounds() != null) AuctionRounds.validate(dto.rounds());
+    // 0 = «шууд авах» үнийг устгана; null = өөрчлөхгүй
+    final boolean clearBuyNow = dto.buyNowPrice() != null && dto.buyNowPrice() == 0;
+    final Integer buyNowPrice =
+        dto.buyNowPrice() == null || clearBuyNow ? null : BuyNowRules.validatePrice(dto.buyNowPrice().longValue());
     String categoryId = null;
     if (dto.categoryId() != null) {
       // Хоосон string = ангилалгүй болгох
@@ -278,7 +292,7 @@ public class AdminController {
           Map<String, Object> cur =
               db.sql(
                       "SELECT status::text AS status, start_price, increment, starts_at, ends_at, hard_close_at,"
-                          + " rounds::text AS rounds, seller_share_pct, guarantee_mnt FROM auctions WHERE id = ? FOR UPDATE")
+                          + " rounds::text AS rounds, seller_share_pct, guarantee_mnt, buy_now_price FROM auctions WHERE id = ? FOR UPDATE")
                   .param(auctionId)
                   .query(rows.camel())
                   .single();
@@ -289,6 +303,12 @@ public class AdminController {
             throw ApiException.conflict("Эзний хариуг хүлээж байна");
           }
 
+          Integer effStart = dto.startPrice() != null ? dto.startPrice() : ((Number) cur.get("startPrice")).intValue();
+          Integer effBuyNow =
+              clearBuyNow ? null : buyNowPrice != null ? buyNowPrice : (Integer) cur.get("buyNowPrice");
+          if (effBuyNow != null && effBuyNow <= effStart && (buyNowPrice != null || dto.startPrice() != null)) {
+            throw ApiException.badRequest("Шууд авах үнэ эхлэх үнээс их байх ёстой.");
+          }
           List<String> sets = new ArrayList<>();
           List<Object> params = new ArrayList<>();
           set(sets, params, "title", dto.title());
@@ -302,6 +322,11 @@ public class AdminController {
           set(sets, params, "hard_close_at", Rows.ts(dto.hardCloseAt()));
           set(sets, params, "seller_share_pct", sharePct);
           set(sets, params, "guarantee_mnt", guarantee);
+          if (clearBuyNow) {
+            sets.add("buy_now_price = NULL");
+          } else {
+            set(sets, params, "buy_now_price", buyNowPrice);
+          }
           if (dto.rounds() != null) {
             // Зөвхөн draft үед (дээрх guard) — хуваарь эхлэх/дуусах хугацааг тодорхойлно
             sets.add("rounds = CAST(? AS jsonb)");
@@ -320,7 +345,7 @@ public class AdminController {
           params.add(auctionId);
           db.sql("UPDATE auctions SET " + String.join(", ", sets) + " WHERE id = ?").params(params).update();
 
-          if (AuctionRequestRules.resetsConfirmation(reqStatus, termsChanged(dto, cur, sharePct, guarantee))) {
+          if (AuctionRequestRules.resetsConfirmation(reqStatus, termsChanged(dto, cur, sharePct, guarantee, clearBuyNow, buyNowPrice))) {
             db.sql(
                     "UPDATE auction_requests SET status = 'approved', confirm_deadline = NULL, updated_at = now()"
                         + " WHERE id = ? AND status = 'confirmed'")
@@ -332,7 +357,15 @@ public class AdminController {
   }
 
   /** Эзний зөвшөөрсөн нөхцөлийн талбар одоогийн утгаасаа бодитоор өөрчлөгдсөн эсэх. */
-  private static boolean termsChanged(UpdateAuctionDto dto, Map<String, Object> cur, Integer sharePct, Integer guarantee) {
+  private static boolean termsChanged(
+      UpdateAuctionDto dto,
+      Map<String, Object> cur,
+      Integer sharePct,
+      Integer guarantee,
+      boolean clearBuyNow,
+      Integer buyNowPrice) {
+    // «Шууд авах» үнэ нөхцөлийн нэг хэсэг: бодитоор өөрчлөгдвөл эзний зөвшөөрөл дахин шаардагдана
+    if (clearBuyNow ? cur.get("buyNowPrice") != null : differs(buyNowPrice, cur.get("buyNowPrice"))) return true;
     if (differs(sharePct, cur.get("sellerSharePct"))) return true;
     if (differs(guarantee, cur.get("guaranteeMnt"))) return true;
     if (differs(dto.startPrice(), cur.get("startPrice"))) return true;
@@ -379,7 +412,7 @@ public class AdminController {
         db.sql(
             "SELECT a.id, a.title, a.description, a.images, a.start_price, a.increment, a.soft_close_sec, a.extend_sec,"
                 + " a.hard_close_at, a.starts_at, a.ends_at, a.current_price, a.bid_count, a.last_bidder_id, a.status,"
-                + " a.request_id, a.seller_id, a.seller_share_pct, a.guarantee_mnt, a.bid_value_mnt,"
+                + " a.request_id, a.seller_id, a.seller_share_pct, a.guarantee_mnt, a.bid_value_mnt, a.buy_now_price,"
                 + " a.created_by AS created_by_id, a.created_at, a.updated_at, a.rounds, a.category_id,"
                 + " c.name AS category_name FROM auctions a LEFT JOIN categories c ON c.id = a.category_id"
                 + " WHERE a.id = ?")
@@ -405,7 +438,7 @@ public class AdminController {
   public List<Map<String, Object>> users(@RequestParam(required = false) String q) {
     String sql =
         "SELECT u.id, u.phone, u.name, u.role, u.status, u.created_at,"
-            + " CASE WHEN w.user_id IS NULL THEN NULL ELSE json_build_object('balance', w.balance + w.bonus_tokens, 'bonusTokens', w.bonus_tokens, 'creditMnt', w.credit_mnt) END AS wallet"
+            + " CASE WHEN w.user_id IS NULL THEN NULL ELSE json_build_object('balance', w.balance + w.bonus_tokens, 'bonusTokens', w.bonus_tokens, 'creditMnt', w.credit_mnt, 'spentPoints', w.spent_points) END AS wallet"
             + " FROM users u LEFT JOIN wallets w ON w.user_id = u.id";
     if (q != null && !q.isEmpty()) {
       return db.sql(sql + " WHERE u.phone LIKE ? OR u.name ILIKE ? ORDER BY u.created_at DESC LIMIT 100")
@@ -482,7 +515,7 @@ public class AdminController {
   public List<Map<String, Object>> orders() {
     return db.sql(
             "SELECT o.id, o.auction_id, o.winner_id, o.final_price, o.credit_applied, o.pay_deadline, o.status, o.delivery_info,"
-                + " o.prize_place, o.prize_title, o.created_at, o.updated_at,"
+                + " o.prize_place, o.prize_title, o.buy_now, o.discount_mnt, o.points_used, o.created_at, o.updated_at,"
                 + " json_build_object('id', u.id, 'phone', u.phone, 'name', u.name) AS winner,"
                 + " json_build_object('id', a.id, 'title', a.title) AS auction"
                 + " FROM orders o JOIN users u ON u.id = o.winner_id JOIN auctions a ON a.id = o.auction_id"

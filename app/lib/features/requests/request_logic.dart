@@ -260,3 +260,14 @@ String? bidSpendText(int bidCount) {
   if (bidCount <= 0) return null;
   return '${_grp.format(bidCount)} санал';
 }
+
+/// Эзэнд харуулах «Шууд авах: X₮» мөр (үнэ тавигдаагүй бол null).
+String? buyNowText(int? price) =>
+    price == null || price <= 0 ? null : 'Шууд авах: ${mntText(price)}';
+
+/// Админы маягтад: шууд авах үнээс эзэнд олгох дүн (×0.8). Буруу/хоосон бол null.
+String? sellerPayoutHint(String digits) {
+  final p = int.tryParse(digits.trim());
+  if (p == null || p <= 0) return null;
+  return 'Эзэнд ${mntText(p * 80 ~/ 100)} (×0.8)';
+}

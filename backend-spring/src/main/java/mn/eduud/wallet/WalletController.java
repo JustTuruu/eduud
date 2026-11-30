@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Pattern;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import mn.eduud.buynow.BuyNowRules;
 import mn.eduud.common.ApiException;
 import mn.eduud.common.Ids;
 import mn.eduud.common.Rows;
@@ -46,7 +47,7 @@ public class WalletController {
   @GetMapping
   public Map<String, Object> balance(@CurrentUser AuthUser user) {
     Map<String, Object> w =
-        db.sql("SELECT balance, bonus_tokens, credit_mnt FROM wallets WHERE user_id = ?")
+        db.sql("SELECT balance, bonus_tokens, credit_mnt, spent_points FROM wallets WHERE user_id = ?")
             .param(user.id())
             .query(rows.camel())
             .optional()
@@ -59,6 +60,8 @@ public class WalletController {
     res.put("balance", paid + bonus);
     res.put("bonusTokens", bonus);
     res.put("creditMnt", credit);
+    // Зарцуулсан токены оноо (кредитээс тусдаа): шууд авалтын хөнгөлөлтийн шат
+    res.putAll(BuyNowRules.pointsInfo(w == null ? 0 : ((Number) w.get("spentPoints")).intValue()));
     return res;
   }
 

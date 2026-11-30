@@ -16,6 +16,13 @@ class UserProfile {
   /// Худалдан авалтын кредит (₮): дараагийн хожлын төлбөрөөс хасагдана.
   final int creditMnt;
 
+  /// Зарцуулсан токены оноо (кредитээс ТУСДАА): «Шууд авах» хөнгөлөлтийн шатыг тогтооно.
+  final int spentPoints;
+
+  /// Одоо хүрсэн хөнгөлөлтийн шат (байхгүй бол null) ба дараагийн шат.
+  final PointsTier? tier;
+  final PointsTier? nextTier;
+
   UserProfile({
     required this.id,
     required this.phone,
@@ -25,9 +32,15 @@ class UserProfile {
     required this.balance,
     this.bonusTokens = 0,
     this.creditMnt = 0,
+    this.spentPoints = 0,
+    this.tier,
+    this.nextTier,
   });
 
   bool get isAdmin => role == 'admin';
+
+  /// Нэг мөр: дараагийн шат «10% · 150 оноо»; дээд шатанд хүрсэн бол «20% · дээд».
+  String get pointsHint => pointsHintText(tier, nextTier);
 
   factory UserProfile.fromJson(Map<String, dynamic> j) => UserProfile(
         id: j['id'] as String,
@@ -38,7 +51,42 @@ class UserProfile {
         balance: (j['balance'] ?? 0) as int,
         bonusTokens: ((j['bonusTokens'] ?? 0) as num).toInt(),
         creditMnt: ((j['creditMnt'] ?? 0) as num).toInt(),
+        spentPoints: ((j['spentPoints'] ?? 0) as num).toInt(),
+        tier: PointsTier.tryParse(j['tier']),
+        nextTier: PointsTier.tryParse(j['nextTier']),
       );
+}
+
+/// «Шууд авах» хөнгөлөлтийн шат: хувь ба шаардагдах оноо (дараагийн шатад remaining).
+class PointsTier {
+  final int pct;
+  final int threshold;
+
+  /// Дараагийн шатад хүрэхэд дутаж буй оноо (зөвхөн nextTier-д).
+  final int? remaining;
+
+  const PointsTier(
+      {required this.pct, required this.threshold, this.remaining});
+
+  static PointsTier? tryParse(dynamic raw) {
+    if (raw is! Map) return null;
+    final pct = raw['pct'];
+    final th = raw['threshold'];
+    if (pct is! num || th is! num) return null;
+    final rem = raw['remaining'];
+    return PointsTier(
+      pct: pct.toInt(),
+      threshold: th.toInt(),
+      remaining: rem is num ? rem.toInt() : null,
+    );
+  }
+}
+
+/// Нэг мөр hint: дараагийн шат «10% · 150 оноо»; дээд шатанд хүрсэн бол «20% · дээд».
+String pointsHintText(PointsTier? tier, PointsTier? next) {
+  if (next != null) return '${next.pct}% · ${next.threshold} оноо';
+  if (tier != null) return '${tier.pct}% · дээд';
+  return '';
 }
 
 class Bidder {
@@ -106,6 +154,9 @@ class AuctionSummary {
   /// Нэг төлбөртэй саналын үнэлгээ (₮); хуучин дуудлагад null.
   final int? bidValueMnt;
 
+  /// «Шууд авах» үнэ (₮); байхгүй бол null.
+  final int? buyNowPrice;
+
   AuctionSummary({
     required this.id,
     required this.title,
@@ -119,6 +170,7 @@ class AuctionSummary {
     this.increment,
     this.rounds,
     this.bidValueMnt,
+    this.buyNowPrice,
   });
 
   factory AuctionSummary.fromJson(Map<String, dynamic> j) => AuctionSummary(
@@ -136,6 +188,7 @@ class AuctionSummary {
         increment: j['increment'] as int?,
         rounds: parseRounds(j['rounds']),
         bidValueMnt: (j['bidValueMnt'] as num?)?.toInt(),
+        buyNowPrice: (j['buyNowPrice'] as num?)?.toInt(),
       );
 
   /// Realtime event ирэхэд өөрчлөгдөх талбаруудыг л шинэчилнэ.
@@ -159,6 +212,7 @@ class AuctionSummary {
         increment: increment,
         rounds: rounds,
         bidValueMnt: bidValueMnt,
+        buyNowPrice: buyNowPrice,
       );
 }
 
@@ -219,6 +273,9 @@ class AuctionDetail {
   /// Нэг төлбөртэй саналын үнэлгээ (₮); хуучин дуудлагад null.
   final int? bidValueMnt;
 
+  /// «Шууд авах» үнэ (₮); байхгүй бол null.
+  final int? buyNowPrice;
+
   AuctionDetail({
     required this.id,
     required this.title,
@@ -239,7 +296,15 @@ class AuctionDetail {
     this.rounds,
     this.sellerId,
     this.bidValueMnt,
+    this.buyNowPrice,
   });
+
+  /// Зарлагдсан, эхлээгүй, үнэ тавигдсан үед л шууд авч болно (эзэн биш хэрэглэгчид).
+  bool canBuyNow(String? meId) =>
+      status == 'scheduled' &&
+      (buyNowPrice ?? 0) > 0 &&
+      meId != null &&
+      sellerId != meId;
 
   factory AuctionDetail.fromJson(Map<String, dynamic> j) => AuctionDetail(
         id: j['id'] as String,
@@ -268,6 +333,7 @@ class AuctionDetail {
         rounds: parseRounds(j['rounds']),
         sellerId: j['sellerId'] as String?,
         bidValueMnt: (j['bidValueMnt'] as num?)?.toInt(),
+        buyNowPrice: (j['buyNowPrice'] as num?)?.toInt(),
       );
 
   AuctionDetail copyWith({
@@ -298,6 +364,7 @@ class AuctionDetail {
         rounds: rounds,
         sellerId: sellerId,
         bidValueMnt: bidValueMnt,
+        buyNowPrice: buyNowPrice,
       );
 }
 
@@ -479,6 +546,11 @@ class OrderItem {
   final int creditApplied;
   final int amountDue;
 
+  /// «Шууд авсан» захиалга: хөнгөлөлт (₮) ба зарцуулсан оноо.
+  final bool buyNow;
+  final int discountMnt;
+  final int pointsUsed;
+
   OrderItem({
     required this.id,
     required this.auctionId,
@@ -489,6 +561,9 @@ class OrderItem {
     required this.auctionImages,
     this.creditApplied = 0,
     int? amountDue,
+    this.buyNow = false,
+    this.discountMnt = 0,
+    this.pointsUsed = 0,
   }) : amountDue = amountDue ?? finalPrice - creditApplied;
 
   /// 0₮ (хуучин) захиалга төлбөр шаардахгүй.
@@ -506,6 +581,9 @@ class OrderItem {
       auctionImages: (auction['images'] as List? ?? const []).cast<String>(),
       creditApplied: ((j['creditApplied'] ?? 0) as num).toInt(),
       amountDue: (j['amountDue'] as num?)?.toInt(),
+      buyNow: j['buyNow'] == true,
+      discountMnt: _num(j['discountMnt']),
+      pointsUsed: _num(j['pointsUsed']),
     );
   }
 }
@@ -582,6 +660,9 @@ class OwnerAuction {
   final int increment;
   final int sellerSharePct;
   final int guaranteeMnt;
+
+  /// «Шууд авах» үнэ (нөхцөлийн нэг хэсэг); байхгүй бол null.
+  final int? buyNowPrice;
   final int bidValueMnt;
   final int bidCount;
   final int currentPrice;
@@ -600,6 +681,7 @@ class OwnerAuction {
     this.increment = 0,
     this.sellerSharePct = 40,
     this.guaranteeMnt = 0,
+    this.buyNowPrice,
     this.bidValueMnt = 650,
     this.bidCount = 0,
     this.currentPrice = 0,
@@ -622,6 +704,7 @@ class OwnerAuction {
         sellerSharePct:
             j['sellerSharePct'] == null ? 40 : _num(j['sellerSharePct']),
         guaranteeMnt: _num(j['guaranteeMnt']),
+        buyNowPrice: j['buyNowPrice'] == null ? null : _num(j['buyNowPrice']),
         bidValueMnt: j['bidValueMnt'] == null ? 650 : _num(j['bidValueMnt']),
         bidCount: _num(j['bidCount']),
         currentPrice: _num(j['currentPrice']),
@@ -648,6 +731,9 @@ class AuctionRequest {
   final String description;
   final String? category;
   final int? startPrice;
+
+  /// Эзний санал болгосон «шууд авах» үнэ (заавал биш).
+  final int? buyNowPrice;
   final String? preferredDate;
   final String? otherInfo;
   final String status;
@@ -670,6 +756,7 @@ class AuctionRequest {
     required this.description,
     this.category,
     this.startPrice,
+    this.buyNowPrice,
     this.preferredDate,
     this.otherInfo,
     required this.status,
@@ -713,6 +800,7 @@ class AuctionRequest {
         description: (j['description'] ?? '') as String,
         category: j['category'] as String?,
         startPrice: (j['startPrice'] as num?)?.toInt(),
+        buyNowPrice: (j['buyNowPrice'] as num?)?.toInt(),
         preferredDate: j['preferredDate'] as String?,
         otherInfo: j['otherInfo'] as String?,
         status: (j['status'] ?? 'pending') as String,

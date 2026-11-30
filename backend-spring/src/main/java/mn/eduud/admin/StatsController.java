@@ -64,6 +64,7 @@ public class StatsController {
     out.put("pipeline", pipeline());
     out.put("topAuctions", topAuctions(ago24h));
     out.put("settlements", settlements(periodStart));
+    out.put("buyNow", buyNow());
     return out;
   }
 
@@ -200,6 +201,18 @@ public class StatsController {
                 .single());
     out.put("creditLiabilityMnt", db.sql("SELECT coalesce(sum(credit_mnt), 0) FROM wallets").query(Long.class).single());
     return out;
+  }
+
+  /** «Шууд авах»: борлуулалт (хугацаа дуусаагүй захиалга), төлөгдсөн, зарцуулагдсан оноо, олгосон хөнгөлөлт. */
+  private Map<String, Object> buyNow() {
+    return db.sql(
+            "SELECT count(*) FILTER (WHERE status IN ('pending', 'paid')) AS sales,"
+                + " count(*) FILTER (WHERE status = 'paid') AS paid,"
+                + " coalesce(sum(points_used) FILTER (WHERE status IN ('pending', 'paid')), 0) AS points_used,"
+                + " coalesce(sum(discount_mnt) FILTER (WHERE status IN ('pending', 'paid')), 0) AS discount_mnt"
+                + " FROM orders WHERE buy_now")
+        .query(rows.camel())
+        .single();
   }
 
   private Map<String, Object> pipeline() {

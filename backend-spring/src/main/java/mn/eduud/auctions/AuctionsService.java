@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import mn.eduud.buynow.BuyNowService;
 import mn.eduud.common.ApiException;
 import mn.eduud.common.Ids;
 import mn.eduud.common.Rows;
@@ -31,7 +32,7 @@ public class AuctionsService {
       "a.id, a.title, a.description, a.images, a.start_price, a.increment, a.soft_close_sec, a.extend_sec,"
           + " a.hard_close_at, a.starts_at, a.ends_at, a.current_price, a.bid_count, a.last_bidder_id, a.status,"
           + " a.created_by AS created_by_id, a.created_at, a.updated_at, a.rounds,"
-          + " a.category_id, c.name AS category_name, a.seller_id";
+          + " a.category_id, c.name AS category_name, a.seller_id, a.buy_now_price";
 
   private final JdbcClient db;
   private final Rows rows;
@@ -39,6 +40,7 @@ public class AuctionsService {
   private final RealtimeGateway realtime;
   private final CreditService credit;
   private final SettlementService settlements;
+  private final BuyNowService buyNow;
   private final int payDeadlineHours;
   /** Саналын үнэлгээ v: хуучин (snapshot-гүй) дуудлагад тохиргооны анхдагчийг харуулна. */
   private final String bidValueColumn;
@@ -50,6 +52,7 @@ public class AuctionsService {
       RealtimeGateway realtime,
       CreditService credit,
       SettlementService settlements,
+      BuyNowService buyNow,
       AppProperties props) {
     this.db = db;
     this.rows = rows;
@@ -57,6 +60,7 @@ public class AuctionsService {
     this.realtime = realtime;
     this.credit = credit;
     this.settlements = settlements;
+    this.buyNow = buyNow;
     this.payDeadlineHours = props.orders().payDeadlineHours();
     // int тохиргоо тул SQL-д шууд оруулахад аюулгүй
     this.bidValueColumn = "COALESCE(a.bid_value_mnt, " + props.revenue().bidValueMnt() + ") AS bid_value_mnt";
@@ -70,7 +74,7 @@ public class AuctionsService {
     if ("ended".equals(status)) {
       where = "a.status IN ('ended', 'settled')";
       order = "a.ends_at DESC";
-    } else if (status != null && List.of("live", "scheduled", "draft", "settled", "cancelled").contains(status)) {
+    } else if (status != null && List.of("live", "scheduled", "draft", "settled", "cancelled", "sold").contains(status)) {
       where = "a.status = CAST(:status AS \"AuctionStatus\")";
       order = "a.ends_at ASC";
     } else {
@@ -79,7 +83,7 @@ public class AuctionsService {
     }
     var q =
         db.sql(
-            "SELECT a.id, a.title, a.images, a.increment, a.current_price, a.bid_count, a.starts_at, a.ends_at, a.status, a.rounds, a.category_id, c.name AS category_name, "
+            "SELECT a.id, a.title, a.images, a.increment, a.current_price, a.bid_count, a.starts_at, a.ends_at, a.status, a.rounds, a.category_id, c.name AS category_name, a.buy_now_price, "
                 + bidValueColumn
                 + ", "
                 + LAST_BIDDER_JSON
@@ -319,19 +323,31 @@ public class AuctionsService {
    */
   public void expireOrders() {
     List<SettlementService.Notice> notices = new java.util.ArrayList<>();
+    List<BuyNowService.Reopened> reopened = new java.util.ArrayList<>();
     List<Map<String, Object>> expired =
         tx.execute(
             s -> {
               notices.clear(); // tx дахин оролдвол давхардахгүй
+              reopened.clear();
               List<Map<String, Object>> list =
                   db.sql(
                           "UPDATE orders SET status = 'expired', updated_at = now()"
                               + " WHERE status = 'pending' AND pay_deadline <= now()"
-                              + " RETURNING id, auction_id, winner_id, credit_applied, prize_place")
+                              + " RETURNING id, auction_id, winner_id, credit_applied, prize_place, buy_now, points_used")
                       .query(rows.camel())
                       .list();
               List<Map<String, Object>> released = new java.util.ArrayList<>();
               for (Map<String, Object> o : list) {
+                if (Boolean.TRUE.equals(o.get("buyNow"))) {
+                  // Шууд авалт: оноо буцна, дуудлага scheduled/cancelled болно, эзний тооцоо устна (кредит ашиглагдаагүй)
+                  reopened.add(
+                      buyNow.restoreOnExpiry(
+                          (String) o.get("id"),
+                          (String) o.get("auctionId"),
+                          (String) o.get("winnerId"),
+                          ((Number) o.get("pointsUsed")).intValue()));
+                  continue;
+                }
                 int applied = ((Number) o.get("creditApplied")).intValue();
                 if (credit.release((String) o.get("id"), (String) o.get("winnerId"), applied) > 0) released.add(o);
                 // Ялагч төлөөгүй: барааны эзний олгох дүн (F = 0) эцэслэгдэнэ
@@ -344,6 +360,7 @@ public class AuctionsService {
               return released;
             });
     for (SettlementService.Notice n : notices) settlements.notifySeller(n);
+    for (BuyNowService.Reopened r : reopened) buyNow.notifyReopened(r);
     if (expired == null) return;
     for (Map<String, Object> o : expired) {
       String userId = (String) o.get("winnerId");
