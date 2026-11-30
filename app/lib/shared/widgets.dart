@@ -1014,6 +1014,107 @@ Future<T?> showAppDialog<T>(BuildContext context,
   );
 }
 
+/// Зургийн хуудасны заагч: идэвхтэй нь 18×6 урт хэлбэртэй, бусад нь 6×6;
+/// өргөн 200мс easeOutCubic-аар хөдөлнө (reducedMotion үед хөдөлгөөнгүй).
+/// Доор нь «1 / N» тоолуур ([showCounter]). Дэлгэрэнгүй болон бүтэн дэлгэцийн
+/// зураг үзэгчид адил харагдахын тулд хоёуланд нь энийг ашиглана.
+class PageDots extends StatelessWidget {
+  const PageDots({
+    super.key,
+    required this.count,
+    required this.index,
+    required this.activeColor,
+    required this.inactiveColor,
+    this.counterColor,
+    this.showCounter = true,
+  });
+
+  final int count;
+  final int index;
+  final Color activeColor;
+  final Color inactiveColor;
+
+  /// Тоолуурын өнгө; өгөхгүй бол [activeColor].
+  final Color? counterColor;
+  final bool showCounter;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = reducedMotion(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 200);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < count; i++)
+              AnimatedContainer(
+                key: ValueKey('peek-dot-$i'),
+                duration: d,
+                curve: Curves.easeOutCubic,
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                width: i == index ? 18 : 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(3),
+                  color: i == index ? activeColor : inactiveColor,
+                ),
+              ),
+          ],
+        ),
+        if (showCounter) ...[
+          const SizedBox(height: 6),
+          Text(
+            '${index + 1} / $count',
+            style: TextStyle(
+                color: counterColor ?? activeColor,
+                fontSize: 11,
+                fontWeight: FontWeight.w600),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Текст товчны оронд тавих icon товч (Болих/Буцах → сум, Хаах → X,
+/// Засах → харандаа, Цуцлах → хогийн сав). Хамгийн багадаа 44×44 хүрэх талбай,
+/// [tooltip] нь screen reader болон hover-т хуучин монгол текстийг өгнө.
+class AppIconButton extends StatelessWidget {
+  const AppIconButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    this.color,
+    this.size = 22,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final Color? color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+    final c = color ?? AppColors.accent;
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      icon: Icon(icon, size: size, color: enabled ? c : AppColors.muted),
+      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+      padding: EdgeInsets.zero,
+      splashRadius: 24,
+      highlightColor: c.withAlpha(24),
+      splashColor: c.withAlpha(36),
+    );
+  }
+}
+
 /// Push хийсэн дэлгэцийн буцах товч. Web дээр холбоосоор шууд орж ирсэн бол
 /// буцах түүх байхгүй — [fallback] руу очно.
 class AppBackButton extends StatelessWidget {

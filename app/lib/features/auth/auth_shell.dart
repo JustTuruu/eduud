@@ -1,5 +1,5 @@
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -48,31 +48,16 @@ class AuthShell extends StatelessWidget {
                   height: 44,
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: Semantics(
-                      button: true,
-                      label: 'Буцах',
-                      child: InkResponse(
-                        onTap: enabled
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 4),
+                      child: AppIconButton(
+                        icon: LucideIcons.chevronLeft,
+                        size: 26,
+                        tooltip: 'Буцах',
+                        color: AppColors.accent,
+                        onPressed: enabled
                             ? (onBack ?? () => _defaultBack(context))
                             : null,
-                        radius: 24,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 10),
-                          child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            Icon(CupertinoIcons.chevron_back,
-                                size: 22,
-                                color: enabled
-                                    ? AppColors.accent
-                                    : AppColors.muted),
-                            Text('Буцах',
-                                style: TextStyle(
-                                    fontSize: 17,
-                                    color: enabled
-                                        ? AppColors.accent
-                                        : AppColors.muted)),
-                          ]),
-                        ),
                       ),
                     ),
                   ),

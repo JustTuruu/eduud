@@ -16,14 +16,11 @@ PreferredSizeWidget subPageAppBar(
 }) {
   return AppBar(
     centerTitle: true,
-    leading: Semantics(
-      button: true,
-      label: 'Буцах',
-      child: IconButton(
-        icon: Icon(LucideIcons.chevronLeft, size: 28, color: AppColors.accent),
-        onPressed: () =>
-            context.canPop() ? context.pop() : context.go(fallback),
-      ),
+    leading: AppIconButton(
+      icon: LucideIcons.chevronLeft,
+      size: 28,
+      tooltip: 'Буцах',
+      onPressed: () => context.canPop() ? context.pop() : context.go(fallback),
     ),
     title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
   );

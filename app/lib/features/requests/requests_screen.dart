@@ -527,12 +527,6 @@ class _RequestRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final note = item.adminNote?.trim() ?? '';
     final meta = TextStyle(fontSize: 13, height: 1.4, color: AppColors.muted);
-    final actionStyle = TextButton.styleFrom(
-      minimumSize: const Size(44, 36),
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-    );
     final content = Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
       child: Column(
@@ -611,22 +605,19 @@ class _RequestRow extends StatelessWidget {
               padding: const EdgeInsets.only(top: 4),
               child: Row(children: [
                 if (onEdit != null)
-                  TextButton(
+                  AppIconButton(
+                    icon: LucideIcons.pencil,
+                    tooltip: item.status == 'draft' ? 'Засаад илгээх' : 'Засах',
+                    color: AppColors.accent,
                     onPressed: onEdit,
-                    style: actionStyle.copyWith(
-                        foregroundColor:
-                            WidgetStatePropertyAll(AppColors.accent)),
-                    child: Text(
-                        item.status == 'draft' ? 'Засаад илгээх' : 'Засах'),
                   ),
                 const Spacer(),
                 if (item.canCancel)
-                  TextButton(
+                  AppIconButton(
+                    icon: LucideIcons.trash2,
+                    tooltip: 'Цуцлах',
+                    color: AppColors.danger,
                     onPressed: onCancel,
-                    style: actionStyle.copyWith(
-                        foregroundColor:
-                            WidgetStatePropertyAll(AppColors.danger)),
-                    child: const Text('Цуцлах'),
                   ),
               ]),
             ),
@@ -1185,18 +1176,11 @@ class _RequestFormPageState extends ConsumerState<_RequestFormPage> {
         appBar: AppBar(
           centerTitle: true,
           automaticallyImplyLeading: false,
-          leadingWidth: 92,
-          leading: Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: _close,
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.accent,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                textStyle: const TextStyle(fontSize: 17),
-              ),
-              child: const Text('Болих'),
-            ),
+          leading: AppIconButton(
+            icon: LucideIcons.arrowLeft,
+            size: 24,
+            tooltip: 'Болих',
+            onPressed: _close,
           ),
           title: Text(_editing ? 'Хүсэлт засах' : 'Шинэ хүсэлт'),
         ),

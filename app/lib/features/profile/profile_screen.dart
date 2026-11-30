@@ -398,11 +398,11 @@ class _EditNameSheetState extends State<_EditNameSheet> {
                 Expanded(
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: TextButton(
+                    child: AppIconButton(
+                      icon: LucideIcons.arrowLeft,
+                      tooltip: 'Болих',
+                      color: AppColors.inkSoft,
                       onPressed: _loading ? null : () => Navigator.pop(context),
-                      child: Text('Болих',
-                          style: TextStyle(
-                              fontSize: 17, color: AppColors.inkSoft)),
                     ),
                   ),
                 ),
@@ -636,16 +636,22 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
             onSubmitted: (_) => _save(),
           ),
           const SizedBox(height: 22),
-          PrimaryButton(
-            label: 'Хадгалах',
-            loading: _loading,
-            onPressed: _loading ? null : _save,
-          ),
-          const SizedBox(height: 6),
-          TextButton(
-            onPressed: _loading ? null : () => Navigator.pop(context),
-            child: Text('Болих', style: TextStyle(color: AppColors.inkSoft)),
-          ),
+          Row(children: [
+            AppIconButton(
+              icon: LucideIcons.arrowLeft,
+              tooltip: 'Болих',
+              color: AppColors.inkSoft,
+              onPressed: _loading ? null : () => Navigator.pop(context),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: PrimaryButton(
+                label: 'Хадгалах',
+                loading: _loading,
+                onPressed: _loading ? null : _save,
+              ),
+            ),
+          ]),
         ],
       ),
     );

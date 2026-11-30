@@ -588,21 +588,12 @@ class _GalleryState extends State<_Gallery> {
         ),
         if (images.length > 1) ...[
           const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              for (var i = 0; i < images.length; i++)
-                AnimatedContainer(
-                  duration: AppMotion.fast,
-                  margin: const EdgeInsets.symmetric(horizontal: 3),
-                  width: 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: i == _index ? AppColors.accent : AppColors.borderHi,
-                  ),
-                ),
-            ],
+          PageDots(
+            count: images.length,
+            index: _index,
+            activeColor: AppColors.ink,
+            inactiveColor: AppColors.ink.withAlpha(90),
+            counterColor: AppColors.muted,
           ),
         ],
       ],

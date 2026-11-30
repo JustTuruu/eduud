@@ -249,16 +249,20 @@ class _ImagePeekState extends State<ImagePeek> {
               button: true,
               label: 'Хаах',
               child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: _close,
-                child: ClipOval(
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                    child: Container(
-                      width: 36,
-                      height: 36,
-                      color: AppColors.surface.withAlpha(150),
-                      child:
-                          Icon(LucideIcons.x, size: 18, color: AppColors.ink),
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: ClipOval(
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                      child: Container(
+                        width: 36,
+                        height: 36,
+                        color: AppColors.surface.withAlpha(150),
+                        child:
+                            Icon(LucideIcons.x, size: 18, color: AppColors.ink),
+                      ),
                     ),
                   ),
                 ),
@@ -272,40 +276,13 @@ class _ImagePeekState extends State<ImagePeek> {
 
   /// Картын гадна, backdrop дээрх хуудасны заагч.
   Widget _dots() {
-    final reduce = reducedMotion(context);
-    final d = reduce ? Duration.zero : const Duration(milliseconds: 200);
     return Padding(
       padding: const EdgeInsets.only(top: 14),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var i = 0; i < widget.images.length; i++)
-                AnimatedContainer(
-                  key: ValueKey('peek-dot-$i'),
-                  duration: d,
-                  curve: Curves.easeOutCubic,
-                  margin: const EdgeInsets.symmetric(horizontal: 3),
-                  width: i == _index ? 18 : 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(3),
-                    color: i == _index
-                        ? Colors.white
-                        : Colors.white.withAlpha(115),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            '${_index + 1} / ${widget.images.length}',
-            style: const TextStyle(
-                color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
-          ),
-        ],
+      child: PageDots(
+        count: widget.images.length,
+        index: _index,
+        activeColor: Colors.white,
+        inactiveColor: Colors.white.withAlpha(115),
       ),
     );
   }

@@ -40,7 +40,7 @@ void main() {
       await tester.tap(find.text('Шинэ хүсэлт илгээх'));
       await tester.pumpAndSettle();
       expect(find.text('Шинэ хүсэлт'), findsOneWidget);
-      expect(find.text('Болих'), findsOneWidget);
+      expect(find.byTooltip('Болих'), findsOneWidget);
       expect(find.textContaining('Барааны нэр', findRichText: true),
           findsOneWidget);
       expect(
@@ -75,7 +75,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Миний хүсэлтүүд'), findsOneWidget);
     expect(find.text('Ноорог'), findsOneWidget);
-    expect(find.text('Цуцлах'), findsOneWidget);
+    expect(find.byTooltip('Цуцлах'), findsOneWidget);
     expect(find.text('Хэрхэн явагддаг вэ'), findsNothing);
     expect(tester.takeException(), isNull);
   });

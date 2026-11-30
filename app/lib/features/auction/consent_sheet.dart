@@ -147,18 +147,22 @@ class _ConsentSheetState extends State<ConsentSheet> {
               ),
             ),
             const SizedBox(height: 8),
-            PrimaryButton(
-              label: 'Оролцох',
-              onPressed: _agreed ? () => Navigator.of(context).pop(true) : null,
-            ),
-            const SizedBox(height: 4),
-            Center(
-              child: TextButton(
+            Row(children: [
+              AppIconButton(
+                icon: LucideIcons.arrowLeft,
+                tooltip: 'Болих',
+                color: AppColors.muted,
                 onPressed: () => Navigator.of(context).pop(false),
-                child: Text('Болих',
-                    style: TextStyle(fontSize: 17, color: AppColors.muted)),
               ),
-            ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: PrimaryButton(
+                  label: 'Оролцох',
+                  onPressed:
+                      _agreed ? () => Navigator.of(context).pop(true) : null,
+                ),
+              ),
+            ]),
           ],
         ),
       ),
