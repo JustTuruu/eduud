@@ -254,9 +254,9 @@ String deadlineText(DateTime deadline, DateTime now) {
   return h == 0 ? '${d.inDays} өдөр' : '${d.inDays} өдөр $h цаг';
 }
 
-/// Ил тод байдлын мөр: "N санал · ≈ X₮".
-/// Нэг саналын үнэлгээ мэдэгдэхгүй (хуучин дуудлага) бол null.
-String? bidSpendText(int bidCount, int? bidValueMnt) {
-  if (bidValueMnt == null || bidCount <= 0) return null;
-  return '${_grp.format(bidCount)} санал · ≈ ${mntText(bidCount * bidValueMnt)}';
+/// Ил тод байдлын мөр: "N санал" (нийт зарцуулсан мөнгийг харуулахгүй).
+/// Санал байхгүй бол null.
+String? bidSpendText(int bidCount) {
+  if (bidCount <= 0) return null;
+  return '${_grp.format(bidCount)} санал';
 }

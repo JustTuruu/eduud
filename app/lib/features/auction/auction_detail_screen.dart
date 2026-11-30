@@ -291,9 +291,9 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen> {
           alignment: Alignment.centerLeft,
           child: AnimatedPrice(amount: a.currentPrice, fontSize: 34),
         ),
-      if (bidSpendText(a.bidCount, a.bidValueMnt) != null) ...[
+      if (bidSpendText(a.bidCount) != null) ...[
         const SizedBox(height: 6),
-        Text(bidSpendText(a.bidCount, a.bidValueMnt)!,
+        Text(bidSpendText(a.bidCount)!,
             style: TextStyle(fontSize: 12, color: AppColors.muted)),
       ],
       const SizedBox(height: 16),

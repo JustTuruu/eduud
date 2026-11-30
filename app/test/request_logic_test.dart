@@ -49,9 +49,8 @@ void main() {
       expect(estimateText(c), startsWith('Ангиллын дундаж'));
     });
     test('ил тод байдлын мөр', () {
-      expect(bidSpendText(100, 650), '100 санал · ≈ 65,000₮');
-      expect(bidSpendText(100, null), isNull);
-      expect(bidSpendText(0, 650), isNull);
+      expect(bidSpendText(100), '100 санал');
+      expect(bidSpendText(0), isNull);
     });
     test('хугацаа', () {
       final now = DateTime(2026, 11, 30, 12);
