@@ -78,7 +78,7 @@ class DateTimeField extends StatelessWidget {
 
 /// Дуудлага үүсгэх/засах форм (самбар дотор). Зөвхөн draft засагдана.
 /// Шинээр үүсгэхэд зөвшөөрөгдсөн хүсэлт ([request]) заавал шаардлагатай:
-/// гарчиг, тайлбар, эхлэх үнэ нь хүсэлтээс бөглөгдөнө.
+/// гарчиг, тайлбар, эзний хүссэн дүн (зорилт) нь хүсэлтээс бөглөгдөнө.
 class AuctionForm extends ConsumerStatefulWidget {
   const AuctionForm({super.key, this.initial, this.request})
       : assert(initial != null || request != null,
@@ -127,7 +127,6 @@ class _AuctionFormState extends ConsumerState<AuctionForm> {
         _desc.text = jStr(r, 'description');
         final p = jInt(r, 'startPrice');
         if (p > 0) {
-          _price.text = '$p';
           _target.text = '$p'; // хүссэн үнэ → эзний зорилт
         }
       }
@@ -356,7 +355,7 @@ class _AuctionFormState extends ConsumerState<AuctionForm> {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         FieldLabel('Эзний хүссэн үнэ (₮)',
-            hint: 'Хүсэлтийн эхлэх үнээс авна; өөрчилж болно',
+            hint: 'Хүсэлтийн хүссэн дүнгээс авна; өөрчилж болно',
             child: TextField(
                 controller: _target,
                 onChanged: (_) => setState(() {}),

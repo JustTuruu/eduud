@@ -554,7 +554,8 @@ class _RequestRow extends StatelessWidget {
           Text(
             [
               if (item.category != null) item.category!,
-              if (item.startPrice != null) formatMnt(item.startPrice!),
+              if (item.startPrice != null)
+                'Хүссэн дүн ${formatMnt(item.startPrice!)}',
               DateFormat('yyyy.MM.dd').format(item.createdAt.toLocal()),
             ].join(' · '),
             style: meta,
@@ -1253,8 +1254,12 @@ class _RequestFormPageState extends ConsumerState<_RequestFormPage> {
               ),
               const _SectionTitle('Үнэ ба хугацаа'),
               _FieldCard(
-                label: 'Хүссэн эхлэх үнэ',
+                label: 'Танд олгох хүссэн дүн',
                 error: _priceError,
+                footer: Text(
+                  'Дуудлагаас танд ногдох дүнгийн зорилт. Хэдэн санал хэрэгтэйг нөхцөлд тооцож харуулна.',
+                  style: TextStyle(fontSize: 12, color: AppColors.muted),
+                ),
                 child: Row(children: [
                   Expanded(
                     child: _plainField(
