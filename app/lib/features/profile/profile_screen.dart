@@ -75,6 +75,12 @@ class ProfileScreen extends ConsumerWidget {
                     trailing: due > 0 ? _Badge(count: due) : null,
                     onTap: () => context.push('/orders'),
                   ),
+                  GroupRow(
+                    leading: const IconTile(
+                        icon: LucideIcons.packagePlus, color: _tileBlue),
+                    title: 'Миний хүсэлтүүд / Дуудлага зохион байгуулах',
+                    onTap: () => context.go('/requests'),
+                  ),
                 ]),
                 const SizedBox(height: 28),
                 GroupSection(title: 'Бүртгэл', dividerInset: 57, children: [

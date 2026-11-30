@@ -209,7 +209,7 @@ class _GlassTabsState extends State<_GlassTabs>
     final pillRim = Colors.white.withValues(alpha: dark ? 0.16 : 0.45);
     return SizedBox(
       height: widget.horizontal ? 52 : NavMetrics.barHeight,
-      width: widget.horizontal ? count * 128.0 + _inset * 2 : null,
+      width: widget.horizontal ? count * 172.0 + _inset * 2 : null,
       child: LayoutBuilder(
         builder: (context, box) {
           final w = (box.maxWidth - _inset * 2) / count;
@@ -457,11 +457,14 @@ class _NavItem extends StatelessWidget {
         onTap: onTap,
         child: Center(
           child: horizontal
-              ? Row(mainAxisSize: MainAxisSize.min, children: [
-                  icon,
-                  const SizedBox(width: 6),
-                  label,
-                ])
+              ? FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    icon,
+                    const SizedBox(width: 6),
+                    label,
+                  ]),
+                )
               : Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [icon, const SizedBox(height: 2), label],

@@ -47,21 +47,26 @@ const _categories = [
   'Бусад',
 ];
 
+/// Хүсэлтийн маягтыг бүтэн дэлгэцээр нээнэ (Нүүр, Хүсэлт дэлгэцээс дуудна).
+Future<void> openRequestForm(BuildContext context,
+    {AuctionRequest? edit}) async {
+  final msg = await Navigator.of(context, rootNavigator: true).push<String>(
+    MaterialPageRoute(
+      fullscreenDialog: true,
+      builder: (_) => _RequestFormPage(initial: edit),
+    ),
+  );
+  if (msg == null || !context.mounted) return;
+  showTopToast(context, msg, kind: TopToastKind.success);
+}
+
 /// Хүсэлт — дээр нь тойм (шинэ хүсэлт илгээх + миний хүсэлтүүд),
 /// маягтыг бүтэн дэлгэцээр нээнэ.
 class RequestsScreen extends ConsumerWidget {
   const RequestsScreen({super.key});
 
-  Future<void> _openForm(BuildContext context, {AuctionRequest? edit}) async {
-    final msg = await Navigator.of(context, rootNavigator: true).push<String>(
-      MaterialPageRoute(
-        fullscreenDialog: true,
-        builder: (_) => _RequestFormPage(initial: edit),
-      ),
-    );
-    if (msg == null || !context.mounted) return;
-    showTopToast(context, msg, kind: TopToastKind.success);
-  }
+  Future<void> _openForm(BuildContext context, {AuctionRequest? edit}) =>
+      openRequestForm(context, edit: edit);
 
   Future<void> _cancel(
       BuildContext context, WidgetRef ref, AuctionRequest r) async {
@@ -99,17 +104,20 @@ class RequestsScreen extends ConsumerWidget {
             children: [
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Text('Хүсэлт', style: text.headlineMedium),
+                child: Text('Дуудлага зохион байгуулах',
+                    style: text.headlineMedium),
               ),
               const SizedBox(height: 4),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: Text(
-                  'Бараагаа дуудлага худалдаанд оруулах хүсэлт',
+                  'Өөрийн бараагаа бусад хэрэглэгчдэд дуудлага худалдаагаар зарна',
                   style: TextStyle(fontSize: 15, color: AppColors.muted),
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
+              const _ProcessStepper(),
+              const SizedBox(height: 16),
               _NewRequestCard(onTap: () => _openForm(context)),
               const SizedBox(height: 28),
               history.when(
@@ -129,7 +137,11 @@ class RequestsScreen extends ConsumerWidget {
                   ),
                 ]),
                 data: (list) => list.isEmpty
-                    ? const _HowItWorks()
+                    ? Column(children: [
+                        _EmptyCta(onTap: () => _openForm(context)),
+                        const SizedBox(height: 28),
+                        const _HowItWorks(),
+                      ])
                     : GroupSection(
                         title: 'Миний хүсэлтүүд',
                         children: [
@@ -208,6 +220,100 @@ class _NewRequestCard extends StatelessWidget {
   }
 }
 
+/// Үйл явцын 5 алхам — нягт хэвтээ stepper.
+class _ProcessStepper extends StatelessWidget {
+  const _ProcessStepper();
+
+  static const _steps = [
+    (LucideIcons.send, 'Хүсэлт илгээх'),
+    (LucideIcons.searchCheck, 'Хянагдах'),
+    (LucideIcons.fileCheck, 'Нөхцөл зөвшөөрөх'),
+    (LucideIcons.gavel, 'Зарлагдах'),
+    (LucideIcons.wallet, 'Төлбөр авах'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(8, 16, 8, 14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+      ),
+      child: Column(children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = 0; i < _steps.length; i++)
+              Expanded(
+                child: Column(children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppColors.accent.withValues(alpha: 0.14),
+                    ),
+                    child: Icon(_steps[i].$1,
+                        size: 18, color: AppColors.accent),
+                  ),
+                  const SizedBox(height: 6),
+                  Text('${i + 1}. ${_steps[i].$2}',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: 11,
+                          height: 1.25,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.ink)),
+                ]),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'Нөхцөл, олгох дүнг зохион байгуулагчтай тохиролцоно.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 12, height: 1.35, color: AppColors.muted),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Хүсэлт байхгүй үеийн том урилга.
+class _EmptyCta extends StatelessWidget {
+  const _EmptyCta({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppColors.accent.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+      ),
+      child: Column(children: [
+        Icon(LucideIcons.packagePlus, size: 36, color: AppColors.accent),
+        const SizedBox(height: 10),
+        Text('Анхны хүсэлтээ илгээгээрэй',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w700,
+                color: AppColors.ink)),
+        const SizedBox(height: 6),
+        Text('Барааныхаа зураг, тайлбарыг илгээхэд л хангалттай.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 14, height: 1.35, color: AppColors.muted)),
+        const SizedBox(height: 16),
+        PrimaryButton(label: 'Хүсэлт илгээх', onPressed: onTap),
+      ]),
+    );
+  }
+}
+
 /// Хүсэлт байхгүй үед — үйл явцын 3 алхам.
 class _HowItWorks extends StatelessWidget {
   const _HowItWorks();
@@ -260,6 +366,19 @@ Color _statusColor(String s) => switch (s) {
       'pending' || 'info_requested' => AppColors.warn,
       'reviewing' => const Color(0xFF0A84FF),
       _ => AppColors.muted,
+    };
+
+/// Төлвийг энгийн хэлээр тайлбарлана.
+String _statusHint(String s) => switch (s) {
+      'draft' => 'Ноорог хадгалагдсан — засаад илгээнэ үү.',
+      'pending' => 'Хүсэлт хүлээн авлаа. Зохион байгуулагч удахгүй хянана.',
+      'reviewing' => 'Зохион байгуулагч хянаж байна.',
+      'info_requested' => 'Нэмэлт мэдээлэл шаардлагатай — засаад дахин илгээнэ үү.',
+      'approved' =>
+        'Зөвшөөрөгдлөө. Нөхцөлөө зөвшөөрсний дараа дуудлага зарлагдана.',
+      'rejected' => 'Уучлаарай, энэ удаа хүсэлт татгалзагдлаа.',
+      'cancelled' => 'Та энэ хүсэлтийг цуцалсан.',
+      _ => '',
     };
 
 class _StatusPill extends StatelessWidget {
@@ -338,6 +457,13 @@ class _RequestRow extends StatelessWidget {
             ].join(' · '),
             style: meta,
           ),
+          if (_statusHint(item.status).isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(_statusHint(item.status),
+                style: meta.copyWith(
+                    color: _statusColor(item.status),
+                    fontWeight: FontWeight.w500)),
+          ],
           if (note.isNotEmpty) ...[
             const SizedBox(height: 8),
             Container(

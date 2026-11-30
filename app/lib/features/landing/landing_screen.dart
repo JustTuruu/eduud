@@ -55,6 +55,8 @@ class LandingScreen extends ConsumerWidget {
                         const SkeletonCard(),
                       SizedBox(height: wide ? 96 : 56),
                       _HowItWorks(wide: wide),
+                      SizedBox(height: wide ? 96 : 56),
+                      _SellSection(wide: wide),
                       if (upcomingList.isNotEmpty) ...[
                         SizedBox(height: wide ? 96 : 56),
                         _Upcoming(list: upcomingList, wide: wide),
@@ -331,6 +333,59 @@ class _HowItWorks extends StatelessWidget {
             ],
           ),
       ],
+    );
+  }
+}
+
+/// "Та ч мөн бараагаа зарж болно" хэсэг.
+class _SellSection extends StatelessWidget {
+  const _SellSection({required this.wide});
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context) {
+    final ta = wide ? TextAlign.center : TextAlign.start;
+    return Container(
+      padding: EdgeInsets.all(wide ? 48 : 24),
+      decoration: BoxDecoration(
+        color: AppColors.accent.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+      ),
+      child: Column(
+        crossAxisAlignment:
+            wide ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+        children: [
+          Text('Та ч бараагаа E-Duud-аар зарна',
+              textAlign: ta,
+              style: TextStyle(
+                  fontSize: wide ? 36 : 26,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.5,
+                  color: AppColors.ink)),
+          const SizedBox(height: 12),
+          Text(
+            'Хүсэлт илгээ → зохион байгуулагч хянана → нөхцөлөө зөвшөөр → '
+            'дуудлага зарлагдана → дууссаны дараа төлбөрөө авна. '
+            'Нөхцөл, олгох дүнг зохион байгуулагчтай тохиролцоно.',
+            textAlign: ta,
+            style: TextStyle(
+                fontSize: wide ? 18 : 16, height: 1.45, color: AppColors.muted),
+          ),
+          const SizedBox(height: 24),
+          SizedBox(
+            width: wide ? 240 : null,
+            child: PrimaryButton(
+              label: 'Бараа оруулах хүсэлт',
+              onPressed: () => context.push('/auth/register?next=/requests'),
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: () => context.push('/auth/login?next=/requests'),
+            child: const Text('Бүртгэлтэй бол нэвтрэх'),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -18,6 +18,7 @@ import '../../shared/live_countdown_text.dart';
 import '../../shared/widgets.dart';
 import '../auth/auth_controller.dart';
 import '../auction/consent_sheet.dart';
+import '../requests/requests_screen.dart' show openRequestForm;
 import 'auction_tiles.dart';
 import 'auction_timing.dart';
 
@@ -257,6 +258,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       onOpen: _open,
                     ),
                   ),
+                SliverToBoxAdapter(
+                  child: _SellCta(onSend: () => openRequestForm(context)),
+                ),
                 SliverToBoxAdapter(
                   child: _AuctionRow(
                     title: 'Удахгүй эхлэх',
@@ -1054,6 +1058,65 @@ class _SectionHeader extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// "Бараагаа дуудлагад оруул" урилга — шууд дуудлагын hero-оос намуухан.
+class _SellCta extends StatelessWidget {
+  const _SellCta({required this.onSend});
+
+  final VoidCallback onSend;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 28, 20, 0),
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: AppColors.accent.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          border: Border.all(color: AppColors.accent.withValues(alpha: 0.2)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Icon(LucideIcons.packagePlus, size: 22, color: AppColors.accent),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text('Бараагаа дуудлага худалдаанд оруулаарай',
+                    style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        height: 1.25,
+                        color: AppColors.ink)),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            Text(
+              'Хүсэлт илгээ → зохион байгуулагч хянана → нөхцөлөө зөвшөөр → дуудлага зарлагдана',
+              style:
+                  TextStyle(fontSize: 14, height: 1.4, color: AppColors.muted),
+            ),
+            const SizedBox(height: 4),
+            Text('Нөхцөл, олгох дүнг зохион байгуулагчтай тохиролцоно.',
+                style: TextStyle(
+                    fontSize: 12, height: 1.4, color: AppColors.muted)),
+            const SizedBox(height: 14),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: SizedBox(
+                  width: 180,
+                  child: PrimaryButton(
+                      label: 'Хүсэлт илгээх',
+                      minHeight: 44,
+                      onPressed: onSend)),
+            ),
+          ],
+        ),
       ),
     );
   }

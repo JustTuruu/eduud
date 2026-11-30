@@ -25,6 +25,8 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('Шинэ хүсэлт илгээх'), findsOneWidget);
       expect(find.text('Хэрхэн явагддаг вэ'), findsOneWidget);
+      expect(find.text('Хүсэлт илгээх'), findsOneWidget);
+      expect(find.textContaining('Төлбөр авах'), findsOneWidget);
       expect(find.text('Барааныхаа мэдээллийг илгээнэ'), findsOneWidget);
     });
 
