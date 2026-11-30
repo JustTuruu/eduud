@@ -166,20 +166,29 @@ class BidItem {
   final String id;
   final int price;
   final DateTime createdAt;
+
+  /// API саналыг хүлээн авсан цаг (UI-д харуулах); хуучин өгөгдөлд createdAt.
+  final DateTime receivedAt;
   final Bidder user;
 
   BidItem(
       {required this.id,
       required this.price,
       required this.createdAt,
+      required this.receivedAt,
       required this.user});
 
-  factory BidItem.fromJson(Map<String, dynamic> j) => BidItem(
+  factory BidItem.fromJson(Map<String, dynamic> j) {
+    final createdAt = DateTime.parse(j['createdAt'] as String);
+    return BidItem(
         id: j['id'] as String,
         price: j['price'] as int,
-        createdAt: DateTime.parse(j['createdAt'] as String),
+        createdAt: createdAt,
+        receivedAt:
+            DateTime.tryParse('${j['receivedAt'] ?? ''}') ?? createdAt,
         user: Bidder.fromJson(j['user'] as Map<String, dynamic>),
       );
+  }
 }
 
 class AuctionDetail {

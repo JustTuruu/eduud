@@ -9,7 +9,8 @@ List<BidItem> _bids(int n) => [
         BidItem(
           id: 'b$i',
           price: 1000 + i,
-          createdAt: DateTime(2020, 1, 2, 3, 4, 5),
+          createdAt: DateTime(2020, 1, 2, 3, 4, 9),
+          receivedAt: DateTime(2020, 1, 2, 3, 4, 5),
           user: Bidder(id: 'u$i', name: 'Хэрэглэгч $i'),
         ),
     ];
@@ -65,5 +66,25 @@ void main() {
     expect(find.text('Хэрэглэгч 1'), findsOneWidget);
     final me = tester.widget<Text>(find.text('Та'));
     expect(me.style!.fontWeight, FontWeight.w600);
+  });
+
+  test('BidItem.fromJson: receivedAt байвал түүнийг, үгүй бол createdAt-г авна', () {
+    final user = {'id': 'u', 'name': 'N'};
+    final a = BidItem.fromJson({
+      'id': 'b',
+      'price': 1,
+      'createdAt': '2026-11-18T10:00:02.000Z',
+      'receivedAt': '2026-11-18T10:00:01.123Z',
+      'user': user,
+    });
+    expect(a.receivedAt, DateTime.parse('2026-11-18T10:00:01.123Z'));
+    expect(a.createdAt, DateTime.parse('2026-11-18T10:00:02.000Z'));
+    final b = BidItem.fromJson({
+      'id': 'b',
+      'price': 1,
+      'createdAt': '2026-11-18T10:00:02.000Z',
+      'user': user,
+    });
+    expect(b.receivedAt, b.createdAt);
   });
 }

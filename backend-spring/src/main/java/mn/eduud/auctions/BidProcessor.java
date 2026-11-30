@@ -114,6 +114,8 @@ public class BidProcessor {
     placed.put("bidCount", a.bidCount());
     placed.put("bidder", a.bidder());
     placed.put("createdAt", formatMillisUtc(a.createdAt()));
+    // API хүсэлтийг хүлээн авсан цаг (BR-13) — UI-д харуулах ба эрэмбийн цаг
+    placed.put("receivedAt", formatMillisUtc(Instant.ofEpochMilli(a.cmd().receivedAtMs())));
     return placed;
   }
 

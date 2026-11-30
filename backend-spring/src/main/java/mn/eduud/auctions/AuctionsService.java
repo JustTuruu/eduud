@@ -110,10 +110,10 @@ public class AuctionsService {
             .orElseThrow(() -> ApiException.notFound("Дуудлага худалдаа олдсонгүй"));
     List<Map<String, Object>> bids =
         db.sql(
-                "SELECT b.id, b.price, b.created_at,"
+                "SELECT b.id, b.price, b.created_at, COALESCE(b.received_at, b.created_at) AS received_at,"
                     + " json_build_object('id', u.id, 'name', u.name, 'avatarUrl', u.avatar_url) AS user"
                     + " FROM bids b JOIN users u ON u.id = b.user_id WHERE b.auction_id = ?"
-                    + " ORDER BY b.created_at DESC, b.price DESC LIMIT 50")
+                    + " ORDER BY COALESCE(b.received_at, b.created_at) DESC, b.price DESC LIMIT 50")
             .param(id)
             .query(rows.camel())
             .list();
