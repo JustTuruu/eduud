@@ -100,7 +100,10 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: EdgeInsets.fromLTRB(16, 8, 16, 40 + safeBottom),
                 children: [
-                  _Balance(balance: user?.balance ?? 0),
+                  _Balance(
+                      balance: user?.balance ?? 0,
+                      bonus: user?.bonusTokens ?? 0,
+                      creditMnt: user?.creditMnt ?? 0),
                   const SizedBox(height: 28),
                   packages.when(
                     loading: () => const Skeleton(height: 176, radius: 16),
@@ -150,9 +153,17 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
 
 /// Одоогийн үлдэгдэл — дэлгэцийн гол тоо.
 class _Balance extends StatelessWidget {
-  const _Balance({required this.balance});
+  const _Balance(
+      {required this.balance, this.bonus = 0, this.creditMnt = 0});
 
+  /// Нийт эрх (төлбөртэй + урамшууллын).
   final int balance;
+
+  /// Үүнээс урамшууллын эрх.
+  final int bonus;
+
+  /// Худалдан авалтын кредит (₮).
+  final int creditMnt;
 
   @override
   Widget build(BuildContext context) {
@@ -169,8 +180,25 @@ class _Balance extends StatelessWidget {
               style: TextStyle(fontSize: 13, color: AppColors.muted)),
           const SizedBox(height: 4),
           Text('$balance эрх', style: AppTheme.price(size: 34)),
+          if (bonus > 0) ...[
+            const SizedBox(height: 2),
+            Text('үүнээс $bonus урамшууллын',
+                style: TextStyle(fontSize: 13, color: AppColors.inkSoft)),
+          ],
           const SizedBox(height: 6),
-          Text('Үнэ илгээх бүрт 1 эрх зарцуулагдана.',
+          Text(
+              'Үнэ илгээх бүрт 1 эрх зарцуулагдана. Урамшууллын эрх түрүүлж зарцуулагдана.',
+              style: TextStyle(fontSize: 13, color: AppColors.muted)),
+          const SizedBox(height: 14),
+          Container(height: 0.5, color: AppColors.borderHi),
+          const SizedBox(height: 14),
+          Text('Худалдан авалтын кредит',
+              style: TextStyle(fontSize: 13, color: AppColors.muted)),
+          const SizedBox(height: 4),
+          Text(formatMnt(creditMnt), style: AppTheme.price(size: 26)),
+          const SizedBox(height: 6),
+          Text(
+              'Хожигдсон дуудлагад зарцуулсан эрх тань кредит болж, дараагийн хожлын төлбөрөөс хасагдана',
               style: TextStyle(fontSize: 13, color: AppColors.muted)),
         ],
       ),
@@ -346,6 +374,7 @@ String _txLabel(WalletTx tx) {
     'purchase' => 'Эрх цэнэглэсэн',
     'bid' => 'Оролцсон',
     'refund' => 'Эрх буцаасан',
+    'signup_bonus' => 'Бүртгүүлсэн урамшуулал',
     _ => 'Тохируулга',
   };
 }

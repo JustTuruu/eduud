@@ -205,6 +205,15 @@ class _PaymentInvoiceSheetState extends ConsumerState<PaymentInvoiceSheet> {
           Text('Төлөх дүн',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 13, color: AppColors.muted)),
+          if (inv.creditApplied > 0) ...[
+            const SizedBox(height: 6),
+            Text('Кредит: −${formatMnt(inv.creditApplied)}',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.accent)),
+          ],
           const SizedBox(height: 20),
           if (inv.qrImageUrl != null)
             _qr(context, inv)

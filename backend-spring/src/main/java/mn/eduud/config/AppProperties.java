@@ -11,7 +11,9 @@ public record AppProperties(
     Socket socket,
     Orders orders,
     Bid bid,
-    Scheduler scheduler) {
+    Scheduler scheduler,
+    Credit credit,
+    Signup signup) {
 
   public record Jwt(String accessSecret, String refreshSecret, long accessTtlSec, long refreshTtlSec) {}
 
@@ -46,4 +48,10 @@ public record AppProperties(
   }
 
   public record Scheduler(long tickMs, long maxFinalizeWaitMs) {}
+
+  /** Хожигдсон оролцогчид олгох худалдан авалтын кредит: нэг төлбөртэй эрхэд ногдох ₮. */
+  public record Credit(int perTokenMnt) {}
+
+  /** Бүртгүүлэхэд олгох нэг удаагийн урамшууллын эрх (0 = унтраана). */
+  public record Signup(int bonusTokens) {}
 }

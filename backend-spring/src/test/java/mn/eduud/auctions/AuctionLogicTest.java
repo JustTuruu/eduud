@@ -197,24 +197,29 @@ class AuctionLogicTest {
   }
 
   @Test
-  void secretCloseAtInFutureDoesNotReject() {
-    Snapshot s = live(T0.plusSeconds(600), null);
-    s.secretCloseAt = T0.plusSeconds(1);
-    assertThat(AuctionLogic.validateBid(s, "u1", T0)).isNull();
+  void hasTokensCountsPaidAndBonus() {
+    assertThat(AuctionLogic.hasTokens(0, 0)).isFalse();
+    assertThat(AuctionLogic.hasTokens(1, 0)).isTrue();
+    assertThat(AuctionLogic.hasTokens(0, 1)).isTrue();
+    assertThat(AuctionLogic.hasTokens(0, 5)).isTrue();
   }
 
   @Test
-  void rejectsAtOrAfterSecretCloseAt() {
-    Snapshot s = live(T0.plusSeconds(600), null);
-    s.secretCloseAt = T0;
-    assertThat(AuctionLogic.validateBid(s, "u1", T0)).isEqualTo(Rejection.ALREADY_ENDED);
-    assertThat(AuctionLogic.validateBid(s, "u1", T0.plusSeconds(5))).isEqualTo(Rejection.ALREADY_ENDED);
+  void bonusTokensSpentBeforePaid() {
+    assertThat(AuctionLogic.spendsBonus(3)).isTrue();
+    assertThat(AuctionLogic.spendsBonus(1)).isTrue();
+    assertThat(AuctionLogic.spendsBonus(0)).isFalse();
   }
 
   @Test
-  void nullSecretCloseAtIsUnaffected() {
-    Snapshot s = live(T0.plusSeconds(600), null);
-    s.secretCloseAt = null;
-    assertThat(AuctionLogic.validateBid(s, "u1", T0)).isNull();
+  void closingIsDeterministicSoftCloseCappedByHardClose() {
+    Snapshot s = live(T0.plusSeconds(5), T0.plusSeconds(20));
+    s.softCloseSec = 10;
+    s.extendSec = 30;
+    // сунгалт hard close-оос хэтрэхгүй
+    assertThat(AuctionLogic.computeNewEndsAt(s, T0)).isEqualTo(T0.plusSeconds(20));
+    // hard close байхгүй бол now + extendSec
+    s.hardCloseAt = null;
+    assertThat(AuctionLogic.computeNewEndsAt(s, T0)).isEqualTo(T0.plusSeconds(30));
   }
 }

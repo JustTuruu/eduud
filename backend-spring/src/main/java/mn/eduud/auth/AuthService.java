@@ -23,6 +23,7 @@ public class AuthService {
   private final PasswordHasher hasher;
   private final OtpService otp;
   private final long refreshTtlSec;
+  private final int signupBonusTokens;
 
   public AuthService(
       JdbcClient db, Rows rows, JwtService jwt, PasswordHasher hasher, OtpService otp, AppProperties props) {
@@ -32,6 +33,7 @@ public class AuthService {
     this.hasher = hasher;
     this.otp = otp;
     this.refreshTtlSec = props.jwt().refreshTtlSec();
+    this.signupBonusTokens = Math.max(0, props.signup().bonusTokens());
   }
 
   // ---------- OTP ----------
@@ -73,7 +75,17 @@ public class AuthService {
     db.sql("INSERT INTO users (id, phone, name, password_hash, updated_at) VALUES (?, ?, ?, ?, now())")
         .params(id, phone, name, hasher.hash(password))
         .update();
-    db.sql("INSERT INTO wallets (user_id, balance, updated_at) VALUES (?, 0, now())").param(id).update();
+    // Нэг удаагийн урамшууллын эрх: тусдаа баганад хадгална (худалдаж авах/шилжүүлэх боломжгүй, кредит өгөхгүй)
+    db.sql("INSERT INTO wallets (user_id, balance, bonus_tokens, updated_at) VALUES (?, 0, ?, now())")
+        .params(id, signupBonusTokens)
+        .update();
+    if (signupBonusTokens > 0) {
+      db.sql(
+              "INSERT INTO token_transactions (id, user_id, amount, type, ref_id, note)"
+                  + " VALUES (?, ?, ?, 'signup_bonus', ?, ?)")
+          .params(Ids.uuid(), id, signupBonusTokens, id, "Бүртгүүлсэн урамшуулал: " + signupBonusTokens + " эрх")
+          .update();
+    }
     return issueTokens(findUserById(id));
   }
 

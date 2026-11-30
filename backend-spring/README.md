@@ -95,7 +95,9 @@ flutter run --dart-define=API_URL=http://10.0.2.2:3000 --dart-define=SOCKET_URL=
 
 NestJS-ийн `.env`-тэй ижил нэртэй: `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`,
 `JWT_ACCESS_TTL_SEC`, `OTP_PROVIDER`, `VERIFYMN_*`, `WIRE_*`, `R2_*`,
-`ORDER_PAY_DEADLINE_HOURS`, `PORT`. Ижил `JWT_ACCESS_SECRET` (≥ 32 тэмдэгт) ашиглавал
+`ORDER_PAY_DEADLINE_HOURS`, `PORT`. Нэмэлт: `CREDIT_PER_TOKEN_MNT` (хожигдсон оролцогчид
+нэг төлбөртэй эрхэд олгох худалдан авалтын кредит ₮, анхдагч 650), `SIGNUP_BONUS_TOKENS` (бүртгүүлэхэд
+олгох нэг удаагийн урамшууллын эрх, анхдагч 5; 0 = унтраана). Ижил `JWT_ACCESS_SECRET` (≥ 32 тэмдэгт) ашиглавал
 хоёр backend нэг нэгнийхээ токенийг хүлээн авна.
 
 Шинэ хувьсагчид:

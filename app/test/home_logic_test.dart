@@ -49,14 +49,24 @@ void main() {
     expect(inSoftClose(const Duration(seconds: 5), 0), false);
   });
 
-  test('inRandomCloseWindow', () {
-    final from = DateTime.utc(2026, 1, 1, 10, 0);
-    expect(inRandomCloseWindow(null, from), false);
-    expect(inRandomCloseWindow(from, from.subtract(const Duration(seconds: 1))),
-        false);
-    expect(inRandomCloseWindow(from, from), true);
-    expect(
-        inRandomCloseWindow(from, from.add(const Duration(minutes: 3))), true);
+  group('closingRuleText', () {
+    test('soft-close дүрэм', () {
+      expect(closingRuleText(softCloseSec: 30, extendSec: 20),
+          'Хаах дүрэм: сүүлийн 30 секундэд санал ирвэл 20 секунд сунгана');
+    });
+
+    test('эцсийн хаалттай бол цагийг нэмнэ', () {
+      final t = DateTime(2026, 11, 30, 14, 5);
+      expect(closingRuleText(softCloseSec: 30, extendSec: 20, hardCloseAt: t),
+          endsWith(' · эцсийн хаалт 14:05'));
+    });
+
+    test('сунгалтгүй ба раундтай', () {
+      expect(closingRuleText(softCloseSec: 0, extendSec: 0),
+          'Хаах дүрэм: сунгалтгүй, заасан цагт хаагдана');
+      expect(closingRuleText(softCloseSec: 30, extendSec: 20, hasRounds: true),
+          contains('round-ын хугацаагаар'));
+    });
   });
 
   group('rounds', () {

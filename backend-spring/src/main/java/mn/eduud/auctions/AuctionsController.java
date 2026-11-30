@@ -39,6 +39,12 @@ public class AuctionsController {
     return auctions.detail(id.toString());
   }
 
+  /** Дууссан дуудлагад хожигдсон хэрэглэгчид олгосон кредит: {paidTokens, creditMnt}. */
+  @GetMapping("/{id}/my-credit")
+  public Map<String, Object> myCredit(@CurrentUser AuthUser user, @PathVariable UUID id) {
+    return auctions.myCredit(id.toString(), user.id());
+  }
+
   @PostMapping("/{id}/bid")
   public ResponseEntity<Map<String, Object>> bid(
       @CurrentUser AuthUser user,

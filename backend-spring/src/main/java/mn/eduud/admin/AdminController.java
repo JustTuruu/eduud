@@ -10,9 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import mn.eduud.auctions.AuctionPrizes;
 import mn.eduud.auctions.AuctionRounds;
-import mn.eduud.auctions.PrizeRules;
 import mn.eduud.auctions.AuctionsService;
 import mn.eduud.categories.CategoriesService;
 import mn.eduud.common.ApiException;
@@ -50,7 +48,7 @@ public class AdminController {
   /** auctions-ийн бүх багана + lastBidder {id,name} + order (Prisma include). */
   private static final String ADMIN_AUCTION_SELECT =
       "SELECT a.id, a.title, a.description, a.images, a.start_price, a.increment, a.soft_close_sec, a.extend_sec,"
-          + " a.random_close_sec, a.random_close_from, a.hard_close_at, a.starts_at, a.ends_at, a.current_price, a.bid_count, a.last_bidder_id, a.status,"
+          + " a.hard_close_at, a.starts_at, a.ends_at, a.current_price, a.bid_count, a.last_bidder_id, a.status,"
           + " a.request_id, a.created_by AS created_by_id, a.created_at, a.updated_at, a.rounds, a.category_id, c.name AS category_name,"
           + " CASE WHEN lb.id IS NULL THEN NULL ELSE json_build_object('id', lb.id, 'name', lb.name) END AS last_bidder,"
           + " CASE WHEN o.id IS NULL THEN NULL ELSE json_build_object('id', o.id, 'auctionId', o.auction_id,"
@@ -68,7 +66,6 @@ public class AdminController {
   private final AuctionsService auctions;
   private final RealtimeGateway realtime;
   private final CategoriesService categories;
-  private final AuctionPrizes prizes;
 
   public AdminController(
       JdbcClient db,
@@ -76,15 +73,13 @@ public class AdminController {
       TransactionTemplate tx,
       AuctionsService auctions,
       RealtimeGateway realtime,
-      CategoriesService categories,
-      AuctionPrizes prizes) {
+      CategoriesService categories) {
     this.db = db;
     this.rows = rows;
     this.tx = tx;
     this.auctions = auctions;
     this.realtime = realtime;
     this.categories = categories;
-    this.prizes = prizes;
   }
 
   // ---------- DTOs ----------
@@ -99,14 +94,11 @@ public class AdminController {
       @NotNull @Min(1) @Max(1000000) Integer increment,
       @NotNull @Min(0) @Max(3600) Integer softCloseSec,
       @NotNull @Min(0) @Max(3600) Integer extendSec,
-      /** Санамсаргүй хаалтын цонх (сек); null/0 = идэвхгүй */
-      @Min(0) @Max(3600) Integer randomCloseSec,
       Instant hardCloseAt,
       @NotNull Instant startsAt,
       @NotNull Instant endsAt,
       List<AuctionRounds.Round> rounds,
-      String categoryId,
-      List<PrizeRules.Prize> prizes) {}
+      String categoryId) {}
 
   public record UpdateAuctionDto(
       @Size(min = 3, max = 120) String title,
@@ -116,13 +108,11 @@ public class AdminController {
       @Min(1) @Max(1000000) Integer increment,
       @Min(0) @Max(3600) Integer softCloseSec,
       @Min(0) @Max(3600) Integer extendSec,
-      @Min(0) @Max(3600) Integer randomCloseSec,
       Instant hardCloseAt,
       Instant startsAt,
       Instant endsAt,
       List<AuctionRounds.Round> rounds,
-      String categoryId,
-      List<PrizeRules.Prize> prizes) {}
+      String categoryId) {}
 
   public record UpsertPackageDto(@NotNull @Min(1) Integer tokens, @NotNull @Min(100) Integer priceMnt, Boolean active, Integer sortOrder) {}
 
@@ -140,12 +130,10 @@ public class AdminController {
               .param(status)
               .query(rows.camel())
               .list();
-      prizes.attach(list);
       return list;
     }
     List<Map<String, Object>> list =
         db.sql(ADMIN_AUCTION_SELECT + " ORDER BY a.created_at DESC LIMIT 200").query(rows.camel()).list();
-    prizes.attach(list);
     return list;
   }
 
@@ -168,7 +156,6 @@ public class AdminController {
     }
     String categoryId = blankToNull(dto.categoryId());
     categories.requireExists(categoryId);
-    List<PrizeRules.Prize> prizeList = PrizeRules.validate(dto.prizes());
     String id = Ids.uuid();
     final Instant fStartsAt = startsAt;
     final Instant fEndsAt = endsAt;
@@ -194,8 +181,8 @@ public class AdminController {
     }
     db.sql(
             "INSERT INTO auctions (id, title, description, images, start_price, increment, soft_close_sec, extend_sec,"
-                + " random_close_sec, hard_close_at, starts_at, ends_at, current_price, status, created_by, updated_at, rounds, category_id, request_id)"
-                + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, now(), CAST(? AS jsonb), ?, ?)")
+                + " hard_close_at, starts_at, ends_at, current_price, status, created_by, updated_at, rounds, category_id, request_id)"
+                + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, now(), CAST(? AS jsonb), ?, ?)")
         .params(
             id,
             dto.title(),
@@ -205,7 +192,6 @@ public class AdminController {
             dto.increment(),
             dto.softCloseSec(),
             dto.extendSec(),
-            dto.randomCloseSec() == null ? 0 : dto.randomCloseSec(),
             Rows.ts(dto.hardCloseAt()),
             Rows.ts(fStartsAt),
             Rows.ts(fEndsAt),
@@ -215,7 +201,6 @@ public class AdminController {
             categoryId,
             dto.requestId())
         .update();
-    if (!prizeList.isEmpty()) prizes.replace(id, prizeList);
         });
     return auctionRow(id);
   }
@@ -229,15 +214,8 @@ public class AdminController {
             .optional()
             .orElseThrow(() -> ApiException.notFound("Дуудлага худалдаа олдсонгүй"));
     if (!"draft".equals(status)) {
-      // Шагналыг scheduled үед ч (бусад талбаргүйгээр) засна; эхэлсэн бол 409
-      if (dto.prizes() != null && !"scheduled".equals(status)) {
-        throw ApiException.conflict("Эхэлсэн дуудлагын шагналыг өөрчлөх боломжгүй");
-      }
-      if (dto.prizes() == null || !onlyPrizes(dto)) {
-        throw ApiException.badRequest("Зөвхөн draft auction засах боломжтой.");
-      }
+      throw ApiException.badRequest("Зөвхөн draft auction засах боломжтой.");
     }
-    List<PrizeRules.Prize> prizeList = dto.prizes() == null ? null : PrizeRules.validate(dto.prizes());
 
     List<String> sets = new ArrayList<>();
     List<Object> params = new ArrayList<>();
@@ -249,7 +227,6 @@ public class AdminController {
     set(sets, params, "increment", dto.increment());
     set(sets, params, "soft_close_sec", dto.softCloseSec());
     set(sets, params, "extend_sec", dto.extendSec());
-    set(sets, params, "random_close_sec", dto.randomCloseSec());
     set(sets, params, "hard_close_at", Rows.ts(dto.hardCloseAt()));
     if (dto.rounds() != null) {
       // Зөвхөн draft үед (дээрх guard) — хуваарь эхлэх/дуусах хугацааг тодорхойлно
@@ -274,27 +251,8 @@ public class AdminController {
     tx.executeWithoutResult(
         s -> {
           db.sql("UPDATE auctions SET " + String.join(", ", sets) + " WHERE id = ?").params(params).update();
-          // null = өөрчлөхгүй, [] = бүгдийг устгана
-          if (prizeList != null) prizes.replace(id.toString(), prizeList);
         });
     return auctionRow(id.toString());
-  }
-
-  /** Шагналаас бусад талбар огт ирээгүй эсэх. */
-  private static boolean onlyPrizes(UpdateAuctionDto d) {
-    return d.title() == null
-        && d.description() == null
-        && d.images() == null
-        && d.startPrice() == null
-        && d.increment() == null
-        && d.softCloseSec() == null
-        && d.extendSec() == null
-        && d.randomCloseSec() == null
-        && d.hardCloseAt() == null
-        && d.startsAt() == null
-        && d.endsAt() == null
-        && d.rounds() == null
-        && d.categoryId() == null;
   }
 
   private static String blankToNull(String v) {
@@ -311,14 +269,13 @@ public class AdminController {
     Map<String, Object> row =
         db.sql(
             "SELECT a.id, a.title, a.description, a.images, a.start_price, a.increment, a.soft_close_sec, a.extend_sec,"
-                + " a.random_close_sec, a.random_close_from, a.hard_close_at, a.starts_at, a.ends_at, a.current_price, a.bid_count, a.last_bidder_id, a.status,"
+                + " a.hard_close_at, a.starts_at, a.ends_at, a.current_price, a.bid_count, a.last_bidder_id, a.status,"
                 + " a.created_by AS created_by_id, a.created_at, a.updated_at, a.rounds, a.category_id,"
                 + " c.name AS category_name FROM auctions a LEFT JOIN categories c ON c.id = a.category_id"
                 + " WHERE a.id = ?")
         .param(id)
         .query(rows.camel())
         .single();
-    prizes.attach(row);
     return row;
   }
 
@@ -338,7 +295,7 @@ public class AdminController {
   public List<Map<String, Object>> users(@RequestParam(required = false) String q) {
     String sql =
         "SELECT u.id, u.phone, u.name, u.role, u.status, u.created_at,"
-            + " CASE WHEN w.user_id IS NULL THEN NULL ELSE json_build_object('balance', w.balance) END AS wallet"
+            + " CASE WHEN w.user_id IS NULL THEN NULL ELSE json_build_object('balance', w.balance + w.bonus_tokens, 'bonusTokens', w.bonus_tokens, 'creditMnt', w.credit_mnt) END AS wallet"
             + " FROM users u LEFT JOIN wallets w ON w.user_id = u.id";
     if (q != null && !q.isEmpty()) {
       return db.sql(sql + " WHERE u.phone LIKE ? OR u.name ILIKE ? ORDER BY u.created_at DESC LIMIT 100")
@@ -379,7 +336,7 @@ public class AdminController {
               Integer balance =
                   db.sql(
                           "UPDATE wallets SET balance = balance + ?, updated_at = now()"
-                              + " WHERE user_id = ? AND balance + ? >= 0 RETURNING balance")
+                              + " WHERE user_id = ? AND balance + ? >= 0 RETURNING balance + bonus_tokens")
                       .params(dto.amount(), userId, dto.amount())
                       .query(Integer.class)
                       .optional()
@@ -414,7 +371,7 @@ public class AdminController {
   @GetMapping("/orders")
   public List<Map<String, Object>> orders() {
     return db.sql(
-            "SELECT o.id, o.auction_id, o.winner_id, o.final_price, o.pay_deadline, o.status, o.delivery_info,"
+            "SELECT o.id, o.auction_id, o.winner_id, o.final_price, o.credit_applied, o.pay_deadline, o.status, o.delivery_info,"
                 + " o.prize_place, o.prize_title, o.created_at, o.updated_at,"
                 + " json_build_object('id', u.id, 'phone', u.phone, 'name', u.name) AS winner,"
                 + " json_build_object('id', a.id, 'title', a.title) AS auction"

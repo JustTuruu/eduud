@@ -88,6 +88,7 @@ public class BidProcessor {
       String previousBidderId,
       int bidCount,
       int newBalance,
+      int newBonus,
       Map<String, Object> bidder)
       implements Outcome {}
 
@@ -116,7 +117,7 @@ public class BidProcessor {
     Map<String, Snapshot> auctions = new HashMap<>();
     db.sql(
             "SELECT id, status, starts_at, ends_at, current_price, increment, soft_close_sec, extend_sec,"
-                + " hard_close_at, secret_close_at, last_bidder_id, bid_count, rounds::text AS rounds FROM auctions WHERE id = ANY(?) ORDER BY id FOR UPDATE")
+                + " hard_close_at, last_bidder_id, bid_count, rounds::text AS rounds FROM auctions WHERE id = ANY(?) ORDER BY id FOR UPDATE")
         .param(auctionIds)
         .query(rows.camel())
         .list()
@@ -125,11 +126,16 @@ public class BidProcessor {
     // 3. Wallet-уудыг user_id дарааллаар түгжинэ (auction -> wallet гэсэн тогтмол дараалал)
     String[] userIds = new TreeSet<>(batch.stream().map(i -> i.cmd().userId()).toList()).toArray(String[]::new);
     Map<String, Integer> balances = new HashMap<>();
-    db.sql("SELECT user_id, balance FROM wallets WHERE user_id = ANY(?) ORDER BY user_id FOR UPDATE")
+    Map<String, Integer> bonuses = new HashMap<>();
+    db.sql("SELECT user_id, balance, bonus_tokens FROM wallets WHERE user_id = ANY(?) ORDER BY user_id FOR UPDATE")
         .param(userIds)
         .query(rows.camel())
         .list()
-        .forEach(r -> balances.put((String) r.get("userId"), ((Number) r.get("balance")).intValue()));
+        .forEach(
+            r -> {
+              balances.put((String) r.get("userId"), ((Number) r.get("balance")).intValue());
+              bonuses.put((String) r.get("userId"), ((Number) r.get("bonusTokens")).intValue());
+            });
     Map<String, Map<String, Object>> bidders = new HashMap<>();
     db.sql("SELECT id, name, avatar_url FROM users WHERE id = ANY(?)")
         .param(userIds)
@@ -158,7 +164,9 @@ public class BidProcessor {
         rejection = Rejection.NOT_FOUND;
       } else {
         rejection = AuctionLogic.validateBid(a, c.userId(), receivedAt);
-        if (rejection == null && balances.getOrDefault(c.userId(), 0) < 1) rejection = Rejection.NO_TOKENS;
+        if (rejection == null && !AuctionLogic.hasTokens(balances.getOrDefault(c.userId(), 0), bonuses.getOrDefault(c.userId(), 0))) {
+          rejection = Rejection.NO_TOKENS;
+        }
       }
       if (rejection != null) {
         outcomes.add(new Rejected(c, rejection));
@@ -174,16 +182,34 @@ public class BidProcessor {
       a.endsAt = newEndsAt;
       a.lastBidderId = c.userId();
       a.bidCount += 1;
-      int balance = balances.get(c.userId()) - 1;
-      balances.put(c.userId(), balance);
+      // Урамшууллын эрхийг түрүүлж зарцуулна, дууссаны дараа төлбөртэй эрхийг
+      boolean bonusBid = AuctionLogic.spendsBonus(bonuses.get(c.userId()));
+      if (bonusBid) {
+        bonuses.put(c.userId(), bonuses.get(c.userId()) - 1);
+      } else {
+        balances.put(c.userId(), balances.get(c.userId()) - 1);
+      }
+      int balance = balances.get(c.userId());
+      int bonus = bonuses.get(c.userId());
       changedAuctions.add(c.auctionId());
       changedWallets.add(c.userId());
 
       bidRows.add(
           new Object[] {
-            c.bidId(), c.auctionId(), c.userId(), a.currentPrice, Rows.ts(now), Rows.ts(receivedAt), in.partition(), in.offset()
+            c.bidId(),
+            c.auctionId(),
+            c.userId(),
+            a.currentPrice,
+            Rows.ts(now),
+            Rows.ts(receivedAt),
+            in.partition(),
+            in.offset(),
+            bonusBid
           });
-      ledgerRows.add(new Object[] {Ids.uuid(), c.userId(), c.bidId(), "Санал: " + a.currentPrice + "₮", Rows.ts(now)});
+      ledgerRows.add(
+          new Object[] {
+            Ids.uuid(), c.userId(), c.bidId(), "Санал: " + a.currentPrice + "₮" + (bonusBid ? " (урамшууллын эрх)" : ""), Rows.ts(now)
+          });
       requestRows.add(requestRow(in, "ACCEPTED", null, now));
       outcomes.add(
           new Accepted(
@@ -193,15 +219,16 @@ public class BidProcessor {
               extended,
               previous,
               a.bidCount,
-              balance,
+              balance + bonus,
+              bonus,
               bidderOf(bidders.get(c.userId()), c.userId())));
     }
 
     // 5. Batch бичилт
     if (!bidRows.isEmpty()) {
       jdbc.batchUpdate(
-          "INSERT INTO bids (id, auction_id, user_id, price, created_at, received_at, kafka_partition, kafka_offset)"
-              + " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+          "INSERT INTO bids (id, auction_id, user_id, price, created_at, received_at, kafka_partition, kafka_offset, bonus)"
+              + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
           bidRows);
       jdbc.batchUpdate(
           "INSERT INTO token_transactions (id, user_id, amount, type, ref_id, note, created_at)"
@@ -209,9 +236,9 @@ public class BidProcessor {
           ledgerRows);
     }
     List<Object[]> walletUpdates = new ArrayList<>();
-    for (String u : changedWallets) walletUpdates.add(new Object[] {balances.get(u), u});
+    for (String u : changedWallets) walletUpdates.add(new Object[] {balances.get(u), bonuses.get(u), u});
     if (!walletUpdates.isEmpty()) {
-      jdbc.batchUpdate("UPDATE wallets SET balance = ?, updated_at = now() WHERE user_id = ?", walletUpdates);
+      jdbc.batchUpdate("UPDATE wallets SET balance = ?, bonus_tokens = ?, updated_at = now() WHERE user_id = ?", walletUpdates);
     }
     List<Object[]> auctionUpdates = new ArrayList<>();
     for (String id : changedAuctions) {
@@ -261,7 +288,7 @@ public class BidProcessor {
     if (outcomes == null) return;
     batchSize.record(outcomes.size());
     long nowMs = System.currentTimeMillis();
-    Map<String, Integer> finalBalances = new LinkedHashMap<>();
+    Map<String, int[]> finalBalances = new LinkedHashMap<>();
 
     for (Outcome o : outcomes) {
       if (o instanceof Accepted a) {
@@ -282,7 +309,7 @@ public class BidProcessor {
           if (a.previousBidderId() != null && !a.previousBidderId().equals(a.cmd().userId())) {
             realtime.emitToUser(a.previousBidderId(), "outbid", Map.of("auctionId", auctionId, "price", a.price()));
           }
-          finalBalances.put(a.cmd().userId(), a.newBalance());
+          finalBalances.put(a.cmd().userId(), new int[] {a.newBalance(), a.newBonus()});
       } else if (o instanceof Rejected r) {
           rejected.increment();
           Map<String, Object> p = new LinkedHashMap<>();
@@ -295,6 +322,8 @@ public class BidProcessor {
         duplicates.increment();
       }
     }
-    finalBalances.forEach((userId, balance) -> realtime.emitToUser(userId, "wallet_updated", Map.of("balance", balance)));
+    // balance = төлбөртэй + урамшууллын эрхийн нийлбэр; bonusTokens = үүнээс урамшууллынх
+    finalBalances.forEach(
+        (userId, b) -> realtime.emitToUser(userId, "wallet_updated", Map.of("balance", b[0], "bonusTokens", b[1])));
   }
 }

@@ -3,7 +3,6 @@ import 'dart:ui' show FontFeature, ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -290,18 +289,8 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen> {
           if (mounted) unawaited(controller.reload());
         }),
       ),
-      if (a.prizes.isNotEmpty) ...[
-        const SizedBox(height: 16),
-        PrizesCard(
-          mainTitle: a.title,
-          prizes: a.prizes,
-          placements: ended && a.placements.isNotEmpty
-              ? a.placements
-              : currentPlacements(a.bids),
-          meId: meId,
-          isFinal: ended,
-        ),
-      ],
+      if (ended && meId != null && !iWon)
+        _CreditEarnedLine(auctionId: a.id),
       if (ended && iWon) ...[
         const SizedBox(height: 20),
         PrimaryButton(
@@ -788,41 +777,19 @@ class TimingCardState extends State<TimingCard> {
               : 'Дуусах',
       formatExactDateTime(waitingFirst ? _lastEnd(rounds) : a.endsAt),
     ));
-    if ((live || scheduled) && hasRounds && live && !waitingFirst) {
-      rows.add(Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-        child: Text('Үнэ ирэх бүрт тухайн round-ын хугацаагаар дахин эхэлнэ',
-            style:
-                TextStyle(fontSize: 12, height: 1.35, color: AppColors.muted)),
-      ));
-    }
-
-    if (live && a.randomCloseSec > 0) {
-      final inWindow = inRandomCloseWindow(a.randomCloseFrom, _now);
-      rows.add(Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-        child: inWindow
-            ? Row(children: [
-                Icon(LucideIcons.triangleAlert,
-                    size: 16, color: AppColors.danger),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text('Санамсаргүй хаалтын үе — хэзээ ч хаагдаж болно',
-                      style: TextStyle(
-                          fontSize: 13,
-                          height: 1.35,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.danger)),
-                ),
-              ])
-            : a.hardCloseAt != null
-                ? Text(
-                    'Эцсийн хаалтаас өмнөх сүүлийн ${(a.randomCloseSec / 60).ceil()} минутад санамсаргүй агшинд хаагдана',
-                    style: TextStyle(
-                        fontSize: 12, height: 1.35, color: AppColors.muted))
-                : const SizedBox.shrink(),
-      ));
-    }
+    // Хаах дүрэм тогтмол, урьдчилан зарлагдсан — төлөвөөс үл хамааран үргэлж харагдана
+    rows.add(Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      child: Text(
+        closingRuleText(
+          softCloseSec: a.softCloseSec,
+          extendSec: a.extendSec,
+          hardCloseAt: a.hardCloseAt,
+          hasRounds: hasRounds,
+        ),
+        style: TextStyle(fontSize: 12, height: 1.35, color: AppColors.muted),
+      ),
+    ));
 
     final card = GroupSection(children: rows);
     if (!hasRounds || ended) return card;
@@ -908,15 +875,8 @@ class TimingCardState extends State<TimingCard> {
         rightValue = soft ? 'Сунгалтын шат' : 'Үндсэн хугацаа';
         rightColor = soft ? AppColors.danger : AppColors.accent;
       }
-      final b = StringBuffer();
-      if (live && a.softCloseSec > 0 && a.extendSec > 0) {
-        b.write('Сүүлийн ${a.softCloseSec}с-д үнэ ирвэл +${a.extendSec}с');
-        if (a.hardCloseAt != null) {
-          b.write(
-              ' · Эцсийн хаалт ${DateFormat('HH:mm').format(a.hardCloseAt!.toLocal())}');
-        }
-      }
-      rightNote = b.toString();
+      // Хаах дүрмийг картын доор үргэлж харагдах мөр тайлбарлана
+      rightNote = '';
       semRight = rightValue;
     }
 
@@ -985,134 +945,35 @@ class TimingCardState extends State<TimingCard> {
   }
 }
 
-/// "Шагнал" карт: 1-р байр = үндсэн бараа, 2/3-р байр = нэмэлт шагнал.
-/// [placements] байвал байр бүрийн эзнийг (дууссан бол эцсийн, эс бөгөөс
-/// одоогийн) харуулж, өөрийгөө "Та" гэж тодруулна.
-class PrizesCard extends StatelessWidget {
-  const PrizesCard({
-    super.key,
-    required this.mainTitle,
-    required this.prizes,
-    this.placements = const [],
-    this.meId,
-    this.isFinal = false,
-  });
+/// Хожигдсон хэрэглэгчид: "Зарцуулсан N эрх → X₮ кредит болсон".
+/// Кредит олгогдоогүй (эсвэл оролцоогүй) бол юу ч харуулахгүй.
+final myCreditProvider =
+    FutureProvider.autoDispose.family<MyCredit, String>((ref, auctionId) async {
+  final res = await ref.watch(dioProvider).get('/auctions/$auctionId/my-credit');
+  return MyCredit.fromJson(res.data as Map<String, dynamic>);
+});
 
-  final String mainTitle;
-  final List<AuctionPrize> prizes;
-  final List<AuctionPlacement> placements;
-  final String? meId;
+class _CreditEarnedLine extends ConsumerWidget {
+  const _CreditEarnedLine({required this.auctionId});
 
-  /// true бол байрууд эцсийн (дууссан), false бол "одоогоор".
-  final bool isFinal;
+  final String auctionId;
 
   @override
-  Widget build(BuildContext context) {
-    final rows = <(int, String)>[
-      (1, mainTitle),
-      for (final p in prizes)
-        if (p.place == 2 || p.place == 3) (p.place, p.label),
-    ];
-    Bidder? holder(int place) {
-      for (final p in placements) {
-        if (p.place == place) return p.user;
-      }
-      return null;
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: Row(children: [
-            Icon(LucideIcons.trophy, size: 15, color: AppColors.accent),
-            const SizedBox(width: 6),
-            Text('Шагнал',
-                style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.muted)),
-          ]),
-        ),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          child: ColoredBox(
-            color: AppColors.surface,
-            child: Column(children: [
-              for (var i = 0; i < rows.length; i++) ...[
-                if (i > 0)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 16),
-                    child: Container(height: 0.5, color: AppColors.borderHi),
-                  ),
-                _PrizeRow(
-                  place: rows[i].$1,
-                  label: rows[i].$2,
-                  holder: holder(rows[i].$1),
-                  meId: meId,
-                ),
-              ],
-            ]),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Text('Сүүлд санал өгсөн 3 өөр оролцогч шагнал авна',
-              style: TextStyle(fontSize: 13, color: AppColors.muted)),
-        ),
-      ],
-    );
-  }
-}
-
-class _PrizeRow extends StatelessWidget {
-  const _PrizeRow({
-    required this.place,
-    required this.label,
-    this.holder,
-    this.meId,
-  });
-
-  final int place;
-  final String label;
-  final Bidder? holder;
-  final String? meId;
-
-  @override
-  Widget build(BuildContext context) {
-    final me = holder != null && holder!.id == meId;
-    return Container(
-      color: me ? AppColors.accent.withValues(alpha: 0.13) : null,
-      constraints: const BoxConstraints(minHeight: 52),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = ref.watch(myCreditProvider(auctionId)).valueOrNull;
+    if (c == null || c.creditMnt <= 0) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
       child: Row(children: [
-        SizedBox(
-          width: 64,
-          child: Text('$place-р байр',
+        Icon(LucideIcons.wallet, size: 16, color: AppColors.accent),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+              'Зарцуулсан ${c.paidTokens} эрх → ${formatMnt(c.creditMnt)} кредит болсон',
               style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.muted)),
-        ),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 16, color: AppColors.ink)),
-              if (holder != null)
-                Text(me ? 'Та' : holder!.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: me ? FontWeight.w700 : FontWeight.w400,
-                        color: me ? AppColors.accent : AppColors.muted)),
-            ],
-          ),
+                  color: AppColors.ink)),
         ),
       ]),
     );

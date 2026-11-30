@@ -66,7 +66,7 @@ class _ConsentSheetState extends State<ConsentSheet> {
     final rules = <(IconData, String)>[
       (
         LucideIcons.ticket,
-        'Үнэ илгээх бүрт 1 эрх зарцуулагдана. Буцаагдахгүй.'
+        'Үнэ илгээх бүрт 1 эрх зарцуулагдана. Хожигдвол төлбөртэй эрх бүр худалдан авалтын кредит болно.'
       ),
       (LucideIcons.trendingUp, priceRule),
       (

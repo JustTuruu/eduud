@@ -95,3 +95,9 @@ app:
     tick-ms: ${SCHEDULER_TICK_MS:250}
     # Kafka горимд: хаагдахаас өмнө partition-ийн lag 0 болохыг дээд тал нь хэр удаан хүлээх
     max-finalize-wait-ms: ${MAX_FINALIZE_WAIT_MS:30000}
+  credit:
+    # Хожигдсон оролцогчид: төлбөртэй эрх бүрт ногдох худалдан авалтын кредит (₮)
+    per-token-mnt: ${CREDIT_PER_TOKEN_MNT:650}
+  signup:
+    # Бүртгүүлэхэд олгох нэг удаагийн урамшууллын эрх; 0 = унтраана
+    bonus-tokens: ${SIGNUP_BONUS_TOKENS:5}

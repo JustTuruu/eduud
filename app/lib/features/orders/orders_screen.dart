@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -5,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/api/api_client.dart';
 import '../../core/models.dart';
 import '../../core/theme/app_theme.dart';
+import '../auth/auth_controller.dart';
 import '../../shared/invoice_sheet.dart';
 import '../../shared/responsive.dart';
 import '../../shared/widgets.dart';
@@ -127,7 +130,22 @@ class _OrderRowState extends ConsumerState<_OrderRow> {
     try {
       final res =
           await ref.read(dioProvider).post('/orders/${widget.order.id}/pay');
-      final invoice = TopupInvoice.fromJson(res.data as Map<String, dynamic>);
+      if (!mounted) return;
+      final data = res.data as Map<String, dynamic>;
+      // Кредит бүх үнийг нөхсөн бол нэхэмжлэхгүйгээр шууд төлөгдсөн болно
+      if (data['status'] == 'paid') {
+        ref.invalidate(ordersProvider);
+        unawaited(ref.read(authProvider.notifier).refreshProfile());
+        if (mounted) {
+          showTopToast(context, 'Кредитээр бүрэн төлөгдлөө. Баярлалаа!',
+              kind: TopToastKind.success);
+        }
+        return;
+      }
+      final invoice = TopupInvoice.fromJson(data);
+      // Нөөцөлсөн кредит захиалгад бүртгэгдсэн тул жагсаалт, профайлыг шинэчилнэ
+      ref.invalidate(ordersProvider);
+      unawaited(ref.read(authProvider.notifier).refreshProfile());
       if (!mounted) return;
       final paid = await showInvoiceSheet(
         context,
@@ -135,8 +153,10 @@ class _OrderRowState extends ConsumerState<_OrderRow> {
         checkPath:
             '/orders/${widget.order.id}/payments/${invoice.paymentId}/check',
       );
+      if (!mounted) return;
       if (paid == true) {
         ref.invalidate(ordersProvider);
+        unawaited(ref.read(authProvider.notifier).refreshProfile());
         if (mounted) {
           showTopToast(context, 'Төлбөр амжилттай. Баярлалаа!',
               kind: TopToastKind.success);
@@ -155,6 +175,7 @@ class _OrderRowState extends ConsumerState<_OrderRow> {
   Widget build(BuildContext context) {
     final o = widget.order;
     final pending = o.needsPayment;
+    final availableCredit = ref.watch(authProvider).valueOrNull?.creditMnt ?? 0;
     final color = _statusColor(o.status);
     final img = o.auctionImages.isEmpty ? null : o.auctionImages.first;
 
@@ -178,9 +199,7 @@ class _OrderRowState extends ConsumerState<_OrderRow> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                      o.isPrize && (o.prizeTitle ?? '').isNotEmpty
-                          ? o.prizeTitle!
-                          : o.auctionTitle,
+                      o.auctionTitle,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -188,10 +207,7 @@ class _OrderRowState extends ConsumerState<_OrderRow> {
                           fontWeight: FontWeight.w600,
                           color: AppColors.ink)),
                   const SizedBox(height: 2),
-                  Text(
-                      o.isPrize
-                          ? 'Шагнал · ${o.prizePlace}-р байр'
-                          : formatMnt(o.finalPrice),
+                  Text(formatMnt(o.finalPrice),
                       style: TextStyle(
                           fontSize: 15,
                           color: AppColors.inkSoft,
@@ -207,6 +223,15 @@ class _OrderRowState extends ConsumerState<_OrderRow> {
                 style: TextStyle(
                     fontSize: 13, fontWeight: FontWeight.w600, color: color)),
           ]),
+          if (pending && o.creditApplied > 0) ...[
+            const SizedBox(height: 10),
+            _CreditLines(order: o),
+          ] else if (pending && availableCredit > 0) ...[
+            const SizedBox(height: 10),
+            Text(
+                'Таны ${formatMnt(availableCredit)} худалдан авалтын кредит төлбөрөөс хасагдана',
+                style: TextStyle(fontSize: 13, color: AppColors.muted)),
+          ],
           if (pending) ...[
             const SizedBox(height: 12),
             Row(children: [
@@ -229,5 +254,34 @@ class _OrderRowState extends ConsumerState<_OrderRow> {
         ],
       ),
     );
+  }
+}
+
+/// Захиалгад хасагдсан худалдан авалтын кредит ба төлөх дүн.
+class _CreditLines extends StatelessWidget {
+  const _CreditLines({required this.order});
+
+  final OrderItem order;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget line(String label, String value, {bool strong = false}) => Row(
+          children: [
+            Expanded(
+                child: Text(label,
+                    style: TextStyle(fontSize: 13, color: AppColors.muted))),
+            Text(value,
+                style: TextStyle(
+                    fontSize: strong ? 15 : 13,
+                    fontWeight: strong ? FontWeight.w600 : FontWeight.w400,
+                    color: strong ? AppColors.ink : AppColors.inkSoft,
+                    fontFeatures: const [FontFeature.tabularFigures()])),
+          ],
+        );
+    return Column(children: [
+      line('Кредит', '−${formatMnt(order.creditApplied)}'),
+      const SizedBox(height: 4),
+      line('Төлөх дүн', formatMnt(order.amountDue), strong: true),
+    ]);
   }
 }

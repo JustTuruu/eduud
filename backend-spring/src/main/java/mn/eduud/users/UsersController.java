@@ -49,7 +49,8 @@ public class UsersController {
   public Map<String, Object> me(@CurrentUser AuthUser user) {
     Map<String, Object> u =
         db.sql(
-                "SELECT u.id, u.phone, u.name, u.avatar_url, u.role, COALESCE(w.balance, 0) AS balance"
+                "SELECT u.id, u.phone, u.name, u.avatar_url, u.role, COALESCE(w.balance + w.bonus_tokens, 0) AS balance,"
+                    + " COALESCE(w.bonus_tokens, 0) AS bonus_tokens, COALESCE(w.credit_mnt, 0) AS credit_mnt"
                     + " FROM users u LEFT JOIN wallets w ON w.user_id = u.id WHERE u.id = ?")
             .param(user.id())
             .query(rows.camel())

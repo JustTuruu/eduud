@@ -6,7 +6,14 @@ class UserProfile {
   final String name;
   final String? avatarUrl;
   final String role;
+  /// Санал илгээхэд ашиглагдах нийт эрх (төлбөртэй + урамшууллын).
   final int balance;
+
+  /// Үүнээс бүртгүүлэхэд авсан урамшууллын эрх (худалдаж авах/шилжүүлэх боломжгүй).
+  final int bonusTokens;
+
+  /// Худалдан авалтын кредит (₮): дараагийн хожлын төлбөрөөс хасагдана.
+  final int creditMnt;
 
   UserProfile({
     required this.id,
@@ -15,6 +22,8 @@ class UserProfile {
     this.avatarUrl,
     required this.role,
     required this.balance,
+    this.bonusTokens = 0,
+    this.creditMnt = 0,
   });
 
   bool get isAdmin => role == 'admin';
@@ -26,6 +35,8 @@ class UserProfile {
         avatarUrl: j['avatarUrl'] as String?,
         role: (j['role'] ?? 'user') as String,
         balance: (j['balance'] ?? 0) as int,
+        bonusTokens: ((j['bonusTokens'] ?? 0) as num).toInt(),
+        creditMnt: ((j['creditMnt'] ?? 0) as num).toInt(),
       );
 }
 
@@ -74,103 +85,6 @@ List<AuctionRound>? parseRounds(dynamic raw) {
   }
 }
 
-/// Нэмэлт шагнал (2-р, 3-р байр): `tokens` = эрх, `item` = бараа.
-class AuctionPrize {
-  final int place;
-  final String kind;
-  final int tokens;
-  final String title;
-
-  const AuctionPrize({
-    required this.place,
-    required this.kind,
-    this.tokens = 0,
-    this.title = '',
-  });
-
-  bool get isTokens => kind == 'tokens';
-
-  /// Дэлгэцэнд харагдах шошго: "200 эрх" эсвэл барааны нэр.
-  String get label => isTokens ? '$tokens эрх' : title;
-
-  factory AuctionPrize.fromJson(Map<String, dynamic> j) => AuctionPrize(
-        place: ((j['place'] ?? 0) as num).toInt(),
-        kind: (j['kind'] ?? 'item') as String,
-        tokens: ((j['tokens'] ?? 0) as num).toInt(),
-        title: (j['title'] ?? '') as String,
-      );
-}
-
-/// `prizes` талбарыг аюулгүй задлана: null/буруу бол хоосон жагсаалт.
-List<AuctionPrize> parsePrizes(dynamic raw) {
-  if (raw is! List) return const [];
-  final out = <AuctionPrize>[];
-  for (final e in raw) {
-    try {
-      out.add(AuctionPrize.fromJson(Map<String, dynamic>.from(e as Map)));
-    } catch (_) {}
-  }
-  out.sort((a, b) => a.place.compareTo(b.place));
-  return out;
-}
-
-/// Дууссан дуудлагын байр: 1/2/3-р байрны хэрэглэгч ба авсан шагнал.
-class AuctionPlacement {
-  final int place;
-  final Bidder user;
-  final AuctionPrize? prize;
-
-  const AuctionPlacement({required this.place, required this.user, this.prize});
-
-  factory AuctionPlacement.fromJson(Map<String, dynamic> j) {
-    final p = j['prize'];
-    return AuctionPlacement(
-      place: ((j['place'] ?? 0) as num).toInt(),
-      user: Bidder.fromJson(Map<String, dynamic>.from(j['user'] as Map)),
-      prize: p is Map
-          ? AuctionPrize.fromJson({
-              ...Map<String, dynamic>.from(p),
-              'place': j['place'],
-            })
-          : null,
-    );
-  }
-}
-
-List<AuctionPlacement> parsePlacements(dynamic raw) {
-  if (raw is! List) return const [];
-  final out = <AuctionPlacement>[];
-  for (final e in raw) {
-    try {
-      out.add(AuctionPlacement.fromJson(Map<String, dynamic>.from(e as Map)));
-    } catch (_) {}
-  }
-  out.sort((a, b) => a.place.compareTo(b.place));
-  return out;
-}
-
-/// Одоогийн байрууд: саналын жагсаалтаас (шинэ нь эхэнд) сүүлийн 3 ӨӨР
-/// оролцогч — 1-р = хамгийн сүүлд санал өгсөн.
-List<AuctionPlacement> currentPlacements(List<BidItem> bids) {
-  final seen = <String>{};
-  final out = <AuctionPlacement>[];
-  for (final b in bids) {
-    if (!seen.add(b.user.id)) continue;
-    out.add(AuctionPlacement(place: out.length + 1, user: b.user));
-    if (out.length == 3) break;
-  }
-  return out;
-}
-
-/// `prize_awarded` socket event-ийн toast текст.
-String prizeAwardedMessage(Map<String, dynamic> j) {
-  final place = ((j['place'] ?? 0) as num).toInt();
-  final prize = AuctionPrize.fromJson(j);
-  return prize.isTokens
-      ? 'Та $place-р байр эзэлж ${prize.tokens} эрх авлаа'
-      : 'Та $place-р байр эзэлж "${prize.title}" шагнал авлаа';
-}
-
 class AuctionSummary {
   final String id;
   final String title;
@@ -188,9 +102,6 @@ class AuctionSummary {
   /// Шатуудын хуваарь (байхгүй бол null — хуучин soft-close дүрэм).
   final List<AuctionRound>? rounds;
 
-  /// Нэмэлт шагналууд (2-р, 3-р байр); байхгүй бол хоосон.
-  final List<AuctionPrize> prizes;
-
   AuctionSummary({
     required this.id,
     required this.title,
@@ -203,7 +114,6 @@ class AuctionSummary {
     this.lastBidder,
     this.increment,
     this.rounds,
-    this.prizes = const [],
   });
 
   factory AuctionSummary.fromJson(Map<String, dynamic> j) => AuctionSummary(
@@ -220,7 +130,6 @@ class AuctionSummary {
             : Bidder.fromJson(j['lastBidder'] as Map<String, dynamic>),
         increment: j['increment'] as int?,
         rounds: parseRounds(j['rounds']),
-        prizes: parsePrizes(j['prizes']),
       );
 
   /// Realtime event ирэхэд өөрчлөгдөх талбаруудыг л шинэчилнэ.
@@ -243,7 +152,6 @@ class AuctionSummary {
         lastBidder: lastBidder ?? this.lastBidder,
         increment: increment,
         rounds: rounds,
-        prizes: prizes,
       );
 }
 
@@ -287,19 +195,8 @@ class AuctionDetail {
   final int extendSec;
   final DateTime? hardCloseAt;
 
-  /// Санамсаргүй хаалтын цонхны урт (сек; 0 = идэвхгүй) ба цонх эхлэх агшин.
-  /// Бодит хаагдах агшин нууц тул клиентэд ирдэггүй.
-  final int randomCloseSec;
-  final DateTime? randomCloseFrom;
-
   /// Шатуудын хуваарь (байхгүй бол null — хуучин soft-close дүрэм).
   final List<AuctionRound>? rounds;
-
-  /// Нэмэлт шагналууд (2-р, 3-р байр); байхгүй бол хоосон.
-  final List<AuctionPrize> prizes;
-
-  /// Дууссан дуудлагын байрууд (байхгүй бол хоосон).
-  final List<AuctionPlacement> placements;
 
   AuctionDetail({
     required this.id,
@@ -318,11 +215,7 @@ class AuctionDetail {
     this.softCloseSec = 0,
     this.extendSec = 0,
     this.hardCloseAt,
-    this.randomCloseSec = 0,
-    this.randomCloseFrom,
     this.rounds,
-    this.prizes = const [],
-    this.placements = const [],
   });
 
   factory AuctionDetail.fromJson(Map<String, dynamic> j) => AuctionDetail(
@@ -349,13 +242,7 @@ class AuctionDetail {
         hardCloseAt: j['hardCloseAt'] == null
             ? null
             : DateTime.parse(j['hardCloseAt'] as String),
-        randomCloseSec: (j['randomCloseSec'] ?? 0) as int,
-        randomCloseFrom: j['randomCloseFrom'] == null
-            ? null
-            : DateTime.parse(j['randomCloseFrom'] as String),
         rounds: parseRounds(j['rounds']),
-        prizes: parsePrizes(j['prizes']),
-        placements: parsePlacements(j['placements']),
       );
 
   AuctionDetail copyWith({
@@ -365,8 +252,6 @@ class AuctionDetail {
     String? status,
     Bidder? lastBidder,
     List<BidItem>? bids,
-    int? randomCloseSec,
-    DateTime? randomCloseFrom,
   }) =>
       AuctionDetail(
         id: id,
@@ -385,11 +270,20 @@ class AuctionDetail {
         softCloseSec: softCloseSec,
         extendSec: extendSec,
         hardCloseAt: hardCloseAt,
-        randomCloseSec: randomCloseSec ?? this.randomCloseSec,
-        randomCloseFrom: randomCloseFrom ?? this.randomCloseFrom,
         rounds: rounds,
-        prizes: prizes,
-        placements: placements,
+      );
+}
+
+/// Хожигдсон дуудлагад зарцуулсан төлбөртэй эрх ба үүнээс олсон кредит (₮).
+class MyCredit {
+  final int paidTokens;
+  final int creditMnt;
+
+  const MyCredit({required this.paidTokens, required this.creditMnt});
+
+  factory MyCredit.fromJson(Map<String, dynamic> j) => MyCredit(
+        paidTokens: ((j['paidTokens'] ?? 0) as num).toInt(),
+        creditMnt: ((j['creditMnt'] ?? 0) as num).toInt(),
       );
 }
 
@@ -436,6 +330,9 @@ class TopupInvoice {
   final String paymentId;
   final String invoiceId;
   final int amountMnt;
+
+  /// Захиалгын төлбөрөөс хасагдсан худалдан авалтын кредит (₮); цэнэглэлтэд 0.
+  final int creditApplied;
   final String? qrText;
   final String? qrImageUrl;
   final String? deeplink;
@@ -444,6 +341,7 @@ class TopupInvoice {
     required this.paymentId,
     required this.invoiceId,
     required this.amountMnt,
+    this.creditApplied = 0,
     this.qrText,
     this.qrImageUrl,
     this.deeplink,
@@ -453,6 +351,7 @@ class TopupInvoice {
         paymentId: j['paymentId'] as String,
         invoiceId: j['invoiceId'] as String,
         amountMnt: j['amountMnt'] as int,
+        creditApplied: ((j['creditApplied'] ?? 0) as num).toInt(),
         qrText: j['qrText'] as String?,
         qrImageUrl: j['qrImageUrl'] as String?,
         deeplink: j['deeplink'] as String?,
@@ -549,9 +448,9 @@ class OrderItem {
   final String auctionTitle;
   final List<String> auctionImages;
 
-  /// Шагналын захиалга бол байр (2/3), эс бөгөөс null.
-  final int? prizePlace;
-  final String? prizeTitle;
+  /// Захиалгад хасагдсан худалдан авалтын кредит (₮) ба төлөх дүн.
+  final int creditApplied;
+  final int amountDue;
 
   OrderItem({
     required this.id,
@@ -561,13 +460,11 @@ class OrderItem {
     required this.status,
     required this.auctionTitle,
     required this.auctionImages,
-    this.prizePlace,
-    this.prizeTitle,
-  });
+    this.creditApplied = 0,
+    int? amountDue,
+  }) : amountDue = amountDue ?? finalPrice - creditApplied;
 
-  bool get isPrize => prizePlace != null;
-
-  /// 0₮ захиалга төлбөр шаардахгүй.
+  /// 0₮ (хуучин) захиалга төлбөр шаардахгүй.
   bool get needsPayment => status == 'pending' && finalPrice > 0;
 
   factory OrderItem.fromJson(Map<String, dynamic> j) {
@@ -580,8 +477,8 @@ class OrderItem {
       status: j['status'] as String,
       auctionTitle: (auction['title'] ?? '') as String,
       auctionImages: (auction['images'] as List? ?? const []).cast<String>(),
-      prizePlace: (j['prizePlace'] as num?)?.toInt(),
-      prizeTitle: j['prizeTitle'] as String?,
+      creditApplied: ((j['creditApplied'] ?? 0) as num).toInt(),
+      amountDue: (j['amountDue'] as num?)?.toInt(),
     );
   }
 }

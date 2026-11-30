@@ -9,6 +9,7 @@ import mn.eduud.common.Ids;
 import mn.eduud.common.Rows;
 import mn.eduud.config.AppProperties;
 import mn.eduud.realtime.RealtimeGateway;
+import mn.eduud.wallet.CreditService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -26,7 +27,7 @@ public class AuctionsService {
   /** auctions хүснэгтийн бүх багана (Prisma-ийн field нэрээр). */
   static final String AUCTION_COLUMNS =
       "a.id, a.title, a.description, a.images, a.start_price, a.increment, a.soft_close_sec, a.extend_sec,"
-          + " a.random_close_sec, a.random_close_from, a.hard_close_at, a.starts_at, a.ends_at, a.current_price, a.bid_count, a.last_bidder_id, a.status,"
+          + " a.hard_close_at, a.starts_at, a.ends_at, a.current_price, a.bid_count, a.last_bidder_id, a.status,"
           + " a.created_by AS created_by_id, a.created_at, a.updated_at, a.rounds,"
           + " a.category_id, c.name AS category_name";
 
@@ -34,7 +35,7 @@ public class AuctionsService {
   private final Rows rows;
   private final TransactionTemplate tx;
   private final RealtimeGateway realtime;
-  private final AuctionPrizes prizes;
+  private final CreditService credit;
   private final int payDeadlineHours;
 
   public AuctionsService(
@@ -42,13 +43,13 @@ public class AuctionsService {
       Rows rows,
       TransactionTemplate tx,
       RealtimeGateway realtime,
-      AuctionPrizes prizes,
+      CreditService credit,
       AppProperties props) {
     this.db = db;
     this.rows = rows;
     this.tx = tx;
     this.realtime = realtime;
-    this.prizes = prizes;
+    this.credit = credit;
     this.payDeadlineHours = props.orders().payDeadlineHours();
   }
 
@@ -78,9 +79,7 @@ public class AuctionsService {
                 + order
                 + " LIMIT 100");
     if (where.contains(":status")) q = q.param("status", status);
-    List<Map<String, Object>> list = q.query(rows.camel()).list();
-    prizes.attach(list);
-    return list;
+    return q.query(rows.camel()).list();
   }
 
   public Map<String, Object> detail(String id) {
@@ -107,13 +106,27 @@ public class AuctionsService {
             .list();
     Map<String, Object> res = new LinkedHashMap<>(auction);
     res.put("bids", bids);
-    prizes.attach(res);
-    if ("ended".equals(res.get("status")) || "settled".equals(res.get("status"))) {
-      String winnerId = (String) res.get("lastBidderId");
-      res.put("placements", prizes.placements(id, winnerId));
-    }
     res.put("serverTime", System.currentTimeMillis());
     return res;
+  }
+
+  /**
+   * Хэрэглэгч энэ дуудлагад зарцуулсан төлбөртэй эрх ба үүнээс олсон худалдан авалтын кредит
+   * (хожигдсон дуудлага дууссаны дараа; олгогдоогүй бол 0).
+   */
+  public Map<String, Object> myCredit(String auctionId, String userId) {
+    Map<String, Object> r =
+        db.sql(
+                "SELECT (SELECT count(*) FROM bids WHERE auction_id = ? AND user_id = ? AND NOT bonus) AS paid_tokens,"
+                    + " COALESCE((SELECT sum(amount) FROM credit_transactions"
+                    + "   WHERE user_id = ? AND auction_id = ? AND kind = 'earned'), 0) AS credit_mnt")
+            .params(auctionId, userId, userId, auctionId)
+            .query(rows.camel())
+            .single();
+    Map<String, Object> out = new LinkedHashMap<>();
+    out.put("paidTokens", ((Number) r.get("paidTokens")).intValue());
+    out.put("creditMnt", ((Number) r.get("creditMnt")).intValue());
+    return out;
   }
 
   // ---------- Lifecycle (админ) ----------
@@ -132,12 +145,33 @@ public class AuctionsService {
   }
 
   public Map<String, Object> cancel(String auctionId) {
-    Map<String, Object> a = findOrThrow(auctionId);
-    if (!List.of("draft", "scheduled", "live").contains(a.get("status"))) {
-      throw ApiException.badRequest("Энэ төлөвт цуцлах боломжгүй.");
-    }
-    db.sql("UPDATE auctions SET status = 'cancelled', updated_at = now() WHERE id = ?").param(auctionId).update();
+    // Саналтай байсан бол оролцогч бүрт төлбөртэй эрхийн кредит олгоно (ялагчгүй) — ижил транзакцид, idempotent
+    List<CreditService.Earned> credits =
+        tx.execute(
+            s -> {
+              String status =
+                  db.sql("SELECT status::text FROM auctions WHERE id = ? FOR UPDATE")
+                      .param(auctionId)
+                      .query(String.class)
+                      .optional()
+                      .orElseThrow(() -> ApiException.notFound("Дуудлага худалдаа олдсонгүй"));
+              if (!List.of("draft", "scheduled", "live").contains(status)) {
+                throw ApiException.badRequest("Энэ төлөвт цуцлах боломжгүй.");
+              }
+              db.sql("UPDATE auctions SET status = 'cancelled', updated_at = now() WHERE id = ?")
+                  .param(auctionId)
+                  .update();
+              return credit.awardForAuction(auctionId, null);
+            });
     realtime.emitToAuction(auctionId, "auction_cancelled", Map.of("auctionId", auctionId));
+    if (credits != null) {
+      for (CreditService.Earned e : credits) {
+        Map<String, Object> payload = credit.walletPayload(e.userId());
+        payload.put("auctionId", auctionId);
+        payload.put("creditEarnedMnt", e.amountMnt());
+        realtime.emitToUser(e.userId(), "wallet_updated", payload);
+      }
+    }
     return Map.of("ok", true);
   }
 
@@ -155,16 +189,7 @@ public class AuctionsService {
   public void startDue() {
     List<String> started =
         db.sql(
-                "UPDATE auctions SET status = 'live', updated_at = now(),"
-                    // Санамсаргүй хаалт нь зөвхөн эцсийн хаалтад (hard_close_at) харьцангуй — soft-close ends_at-д хамаарахгүй.
-                    // hard_close_at байхгүй эсвэл random_close_sec = 0 бол NULL (санамсаргүй хаалтгүй).
-                    // Цонх эхлэх агшин ба нууц хаагдах агшинг эхлэх үед нэг удаа тогтооно
-                    + " random_close_from = CASE WHEN random_close_sec > 0 AND hard_close_at IS NOT NULL THEN"
-                    + "   GREATEST(starts_at, hard_close_at - random_close_sec * interval '1 second') END,"
-                    + " secret_close_at = CASE WHEN random_close_sec > 0 AND hard_close_at IS NOT NULL THEN"
-                    + "   GREATEST(starts_at, hard_close_at - random_close_sec * interval '1 second')"
-                    + "   + random() * (hard_close_at"
-                    + "     - GREATEST(starts_at, hard_close_at - random_close_sec * interval '1 second')) END"
+                "UPDATE auctions SET status = 'live', updated_at = now()"
                     + " WHERE status = 'scheduled' AND starts_at <= now() RETURNING id")
             .query(String.class)
             .list();
@@ -176,8 +201,7 @@ public class AuctionsService {
 
   /** Хугацаа нь дууссан live auction-уудын id. */
   public List<String> dueForFinalize(int limit) {
-    return db.sql("SELECT id FROM auctions WHERE status = 'live' AND (ends_at <= now() OR secret_close_at <= now())"
-                + " ORDER BY LEAST(ends_at, COALESCE(secret_close_at, ends_at)) LIMIT ?")
+    return db.sql("SELECT id FROM auctions WHERE status = 'live' AND ends_at <= now() ORDER BY ends_at LIMIT ?")
         .param(limit)
         .query(String.class)
         .list();
@@ -193,7 +217,7 @@ public class AuctionsService {
             s -> {
               Map<String, Object> row =
                   db.sql(
-                          "SELECT id, status, ends_at, secret_close_at, current_price, last_bidder_id FROM auctions"
+                          "SELECT id, status, ends_at, current_price, last_bidder_id FROM auctions"
                               + " WHERE id = ? FOR UPDATE SKIP LOCKED")
                       .param(auctionId)
                       .query(rows.camel())
@@ -201,17 +225,9 @@ public class AuctionsService {
                       .orElse(null);
               if (row == null || !"live".equals(row.get("status"))) return null;
               // Soft close-оор сунгагдсан бол дараагийн tick хүртэл хүлээнэ
-              // Санамсаргүй хаалтын агшин болсон бол ends_at-аас үл хамааран хаана
-              Instant secretCloseAt = (Instant) row.get("secretCloseAt");
-              boolean secretReached = secretCloseAt != null && !secretCloseAt.isAfter(Instant.now());
-              if (((Instant) row.get("endsAt")).isAfter(Instant.now()) && !secretReached) return null;
+              if (((Instant) row.get("endsAt")).isAfter(Instant.now())) return null;
 
-              // ends_at-ыг бодит хаагдсан агшин болгож шинэчилнэ
-              db.sql(
-                      "UPDATE auctions SET status = 'ended', updated_at = now(),"
-                          + " ends_at = LEAST(ends_at, COALESCE(secret_close_at, ends_at)) WHERE id = ?")
-                  .param(auctionId)
-                  .update();
+              db.sql("UPDATE auctions SET status = 'ended', updated_at = now() WHERE id = ?").param(auctionId).update();
               Map<String, Object> out = new LinkedHashMap<>();
               String winner = (String) row.get("lastBidderId");
               out.put("winner", winner);
@@ -226,9 +242,9 @@ public class AuctionsService {
                     .update();
                 out.put("orderId", orderId);
                 out.put("payDeadline", deadline.toString());
-                // 2/3-р байрны шагнал (тохируулсан бол) — ижил транзакцид олгоно
-                out.put("awards", prizes.award(auctionId, winner));
               }
+              // Хожигдсон оролцогчдод кредит — ижил транзакцид, нэг л удаа (status guard + unique индекс)
+              out.put("credits", credit.awardForAuction(auctionId, winner));
               return out;
             });
     if (outcome == null) return;
@@ -247,24 +263,45 @@ public class AuctionsService {
       realtime.emitToUser((String) outcome.get("winner"), "auction_won", won);
     }
     @SuppressWarnings("unchecked")
-    List<AuctionPrizes.Award> awards = (List<AuctionPrizes.Award>) outcome.get("awards");
-    if (awards != null) {
-      for (AuctionPrizes.Award a : awards) {
-        realtime.emitToUser(a.userId(), "prize_awarded", AuctionPrizes.awardPayload(auctionId, a));
-        if (a.newBalance() != null) realtime.emitToUser(a.userId(), "wallet_updated", Map.of("balance", a.newBalance()));
+    List<CreditService.Earned> credits = (List<CreditService.Earned>) outcome.get("credits");
+    if (credits != null) {
+      for (CreditService.Earned e : credits) {
+        Map<String, Object> payload = credit.walletPayload(e.userId());
+        payload.put("auctionId", auctionId);
+        payload.put("creditEarnedMnt", e.amountMnt());
+        realtime.emitToUser(e.userId(), "wallet_updated", payload);
       }
     }
     log.info("Auction {} ended, winner={}", auctionId, outcome.get("winner") == null ? "байхгүй" : outcome.get("winner"));
   }
 
-  /** Төлбөрийн хугацаа хэтэрсэн захиалгуудыг expired болгоно. */
+  /**
+   * Төлбөрийн хугацаа хэтэрсэн захиалгуудыг expired болгоно. Захиалгад нөөцөлсөн кредитийг
+   * ижил транзакцид wallet-д буцаана (idempotent: pending -> expired нэг удаа + released unique).
+   */
   public void expireOrders() {
-    List<String> expired =
-        db.sql(
-                "UPDATE orders SET status = 'expired', updated_at = now()"
-                    + " WHERE status = 'pending' AND pay_deadline <= now() RETURNING id")
-            .query(String.class)
-            .list();
-    for (String id : expired) log.info("Order {} expired (төлбөр хийгдээгүй)", id);
+    List<Map<String, Object>> expired =
+        tx.execute(
+            s -> {
+              List<Map<String, Object>> list =
+                  db.sql(
+                          "UPDATE orders SET status = 'expired', updated_at = now()"
+                              + " WHERE status = 'pending' AND pay_deadline <= now()"
+                              + " RETURNING id, winner_id, credit_applied")
+                      .query(rows.camel())
+                      .list();
+              List<Map<String, Object>> released = new java.util.ArrayList<>();
+              for (Map<String, Object> o : list) {
+                int applied = ((Number) o.get("creditApplied")).intValue();
+                if (credit.release((String) o.get("id"), (String) o.get("winnerId"), applied) > 0) released.add(o);
+              }
+              for (Map<String, Object> o : list) log.info("Order {} expired (төлбөр хийгдээгүй)", o.get("id"));
+              return released;
+            });
+    if (expired == null) return;
+    for (Map<String, Object> o : expired) {
+      String userId = (String) o.get("winnerId");
+      realtime.emitToUser(userId, "wallet_updated", credit.walletPayload(userId));
+    }
   }
 }

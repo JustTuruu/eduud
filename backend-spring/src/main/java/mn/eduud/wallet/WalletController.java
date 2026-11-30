@@ -45,9 +45,21 @@ public class WalletController {
 
   @GetMapping
   public Map<String, Object> balance(@CurrentUser AuthUser user) {
-    Integer balance =
-        db.sql("SELECT balance FROM wallets WHERE user_id = ?").param(user.id()).query(Integer.class).optional().orElse(0);
-    return Map.of("balance", balance);
+    Map<String, Object> w =
+        db.sql("SELECT balance, bonus_tokens, credit_mnt FROM wallets WHERE user_id = ?")
+            .param(user.id())
+            .query(rows.camel())
+            .optional()
+            .orElse(null);
+    int paid = w == null ? 0 : ((Number) w.get("balance")).intValue();
+    int bonus = w == null ? 0 : ((Number) w.get("bonusTokens")).intValue();
+    int credit = w == null ? 0 : ((Number) w.get("creditMnt")).intValue();
+    // balance = санал илгээхэд ашиглагдах нийт эрх (төлбөртэй + урамшууллын)
+    Map<String, Object> res = new LinkedHashMap<>();
+    res.put("balance", paid + bonus);
+    res.put("bonusTokens", bonus);
+    res.put("creditMnt", credit);
+    return res;
   }
 
   @GetMapping("/packages")

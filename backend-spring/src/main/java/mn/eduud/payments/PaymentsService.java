@@ -77,7 +77,7 @@ public class PaymentsService {
                 Integer balance =
                     db.sql(
                             "UPDATE wallets SET balance = balance + ?, updated_at = now() WHERE user_id = ?"
-                                + " RETURNING balance")
+                                + " RETURNING balance + bonus_tokens")
                         .params(t, userId)
                         .query(Integer.class)
                         .single();

@@ -21,8 +21,6 @@ public final class AuctionLogic {
     public int softCloseSec;
     public int extendSec;
     public Instant hardCloseAt;
-    /** НУУЦ санамсаргүй хаалтын агшин; null бол идэвхгүй. Хэзээ ч клиент рүү гаргахгүй. */
-    public Instant secretCloseAt;
     public String lastBidderId;
     public int bidCount;
     /** Раундын хуваарь; null бол soft-close дүрэм. */
@@ -48,8 +46,6 @@ public final class AuctionLogic {
     if (!"live".equals(a.status)) return Rejection.NOT_LIVE;
     if (now.isBefore(a.startsAt)) return Rejection.NOT_STARTED;
     if (!now.isBefore(a.endsAt)) return Rejection.ALREADY_ENDED;
-    // Санамсаргүй хаалтын агшин өнгөрсөн бол дууссан гэж үзнэ
-    if (a.secretCloseAt != null && !now.isBefore(a.secretCloseAt)) return Rejection.ALREADY_ENDED;
     // Тэргүүлж буй хэрэглэгч дахин санал илгээж болно (1 эрх зарцуулна).
     return null;
   }
@@ -85,18 +81,14 @@ public final class AuctionLogic {
     return extended;
   }
 
-  /**
-   * 2/3-р байрыг тодруулна: саналын дарааллаар (шинэ нь түрүүлж) ирсэн хэрэглэгчдээс
-   * ялагчийг хасч, давхардлыг нэг болгон эхний `max` хүнийг буцаана.
-   * Нэг хэрэглэгчийн олон санал нэг л тоологдоно.
-   */
-  public static List<String> pickRunnersUp(List<String> bidderIdsNewestFirst, String winnerId, int max) {
-    java.util.Set<String> seen = new java.util.LinkedHashSet<>();
-    for (String u : bidderIdsNewestFirst) {
-      if (seen.size() >= max) break;
-      if (u != null && !u.equals(winnerId)) seen.add(u);
-    }
-    return List.copyOf(seen);
+  /** Санал илгээхэд хангалттай эрх байгаа эсэх: төлбөртэй эрх + урамшууллын эрхийн нийлбэр >= 1. */
+  public static boolean hasTokens(int balance, int bonusTokens) {
+    return balance + bonusTokens >= 1;
+  }
+
+  /** Санал нэг эрх зарцуулна: урамшууллын эрх байвал түүнийг түрүүлж, үгүй бол төлбөртэй эрхийг. */
+  public static boolean spendsBonus(int bonusTokens) {
+    return bonusTokens >= 1;
   }
 
   static Snapshot fromRow(Map<String, Object> r) {
@@ -109,7 +101,6 @@ public final class AuctionLogic {
     s.softCloseSec = intOf(r.get("softCloseSec"));
     s.extendSec = intOf(r.get("extendSec"));
     s.hardCloseAt = (Instant) r.get("hardCloseAt");
-    s.secretCloseAt = (Instant) r.get("secretCloseAt");
     s.lastBidderId = (String) r.get("lastBidderId");
     s.bidCount = intOf(r.get("bidCount"));
     s.rounds = AuctionRounds.parse((String) r.get("rounds"));

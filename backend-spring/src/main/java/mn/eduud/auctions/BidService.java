@@ -90,10 +90,11 @@ public class BidService {
   private void precheck(BidCommand cmd) {
     Map<String, Object> r =
         db.sql(
-                "SELECT a.status, a.starts_at, a.ends_at, a.secret_close_at, a.last_bidder_id,"
-                    + " (SELECT balance FROM wallets WHERE user_id = ?) AS balance"
+                "SELECT a.status, a.starts_at, a.ends_at, a.last_bidder_id,"
+                    + " (SELECT balance FROM wallets WHERE user_id = ?) AS balance,"
+                    + " (SELECT bonus_tokens FROM wallets WHERE user_id = ?) AS bonus_tokens"
                     + " FROM auctions a WHERE a.id = ?")
-            .params(cmd.userId(), cmd.auctionId())
+            .params(cmd.userId(), cmd.userId(), cmd.auctionId())
             .query(rows.camel())
             .optional()
             .orElseThrow(() -> ApiException.notFound(Rejection.NOT_FOUND.message));
@@ -101,12 +102,15 @@ public class BidService {
     s.status = (String) r.get("status");
     s.startsAt = (Instant) r.get("startsAt");
     s.endsAt = (Instant) r.get("endsAt");
-    s.secretCloseAt = (Instant) r.get("secretCloseAt");
     s.lastBidderId = (String) r.get("lastBidderId");
     Rejection rej = AuctionLogic.validateBid(s, cmd.userId(), Instant.ofEpochMilli(cmd.receivedAtMs()));
     if (rej != null) throw ApiException.badRequest(rej.message);
     Object balance = r.get("balance");
-    if (balance == null || ((Number) balance).intValue() < 1) throw ApiException.badRequest(Rejection.NO_TOKENS.message);
+    Object bonus = r.get("bonusTokens");
+    if (balance == null
+        || !AuctionLogic.hasTokens(((Number) balance).intValue(), bonus == null ? 0 : ((Number) bonus).intValue())) {
+      throw ApiException.badRequest(Rejection.NO_TOKENS.message);
+    }
   }
 
   // ---------- Direct горим (суурь хувилбар) ----------
