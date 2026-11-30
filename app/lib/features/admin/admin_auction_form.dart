@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../requests/request_logic.dart';
 import 'admin_api.dart';
 import 'admin_theme.dart';
 import 'admin_widgets.dart';
@@ -98,6 +99,9 @@ class _AuctionFormState extends ConsumerState<AuctionForm> {
   late final _inc = TextEditingController(text: '100');
   late final _soft = TextEditingController(text: '30');
   late final _extend = TextEditingController(text: '30');
+  late final _share = TextEditingController(text: '40');
+  late final _guarantee = TextEditingController(text: '0');
+  late final _target = TextEditingController();
   final List<TextEditingController> _images = [];
   final List<_Round> _rounds = [];
   DateTime? _start, _end;
@@ -122,10 +126,17 @@ class _AuctionFormState extends ConsumerState<AuctionForm> {
         _title.text = jStr(r, 'title');
         _desc.text = jStr(r, 'description');
         final p = jInt(r, 'startPrice');
-        if (p > 0) _price.text = '$p';
+        if (p > 0) {
+          _price.text = '$p';
+          _target.text = '$p'; // хүссэн үнэ → эзний зорилт
+        }
       }
       return;
     }
+    if (a['sellerSharePct'] != null) {
+      _share.text = '${jInt(a, 'sellerSharePct')}';
+    }
+    _guarantee.text = '${jInt(a, 'guaranteeMnt')}';
     _title.text = jStr(a, 'title');
     _desc.text = jStr(a, 'description');
     _price.text = '${jInt(a, 'startPrice')}';
@@ -164,6 +175,9 @@ class _AuctionFormState extends ConsumerState<AuctionForm> {
       _inc,
       _soft,
       _extend,
+      _share,
+      _guarantee,
+      _target,
       ..._images
     ]) {
       c.dispose();
@@ -216,6 +230,16 @@ class _AuctionFormState extends ConsumerState<AuctionForm> {
     if (soft == null || ext == null || soft < 0 || ext < 0) {
       return 'Сунгалтын секундийг зөв бичнэ үү.';
     }
+    final share = int.tryParse(_share.text.trim());
+    if (share == null || share < 20 || share > 60) {
+      return 'Эзний хувь 20-60% хооронд байна.';
+    }
+    final guarantee = int.tryParse(_guarantee.text.trim());
+    if (guarantee == null || guarantee < 0) {
+      return 'Баталгаат дүнг зөв бичнэ үү (0 эсвэл их).';
+    }
+    body['sellerSharePct'] = share;
+    body['guaranteeMnt'] = guarantee;
     final images = [
       for (final c in _images)
         if (c.text.trim().isNotEmpty) c.text.trim()
@@ -313,6 +337,37 @@ class _AuctionFormState extends ConsumerState<AuctionForm> {
     if (ok) Navigator.pop(context);
   }
 
+  /// Эзний хүссэн дүнд хүрэх саналын тоо: N* = ceil(зорилт / (s·v/100 + алхам)).
+  Widget _breakEven() {
+    final share = int.tryParse(_share.text.trim()) ?? 40;
+    final inc = int.tryParse(_inc.text.trim()) ?? 0;
+    final target = int.tryParse(_target.text.trim()) ?? 0;
+    final n = breakEvenBids(target: target, sharePct: share, incrementMnt: inc);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AdminColors.panel,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AdminColors.border),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        FieldLabel('Эзний хүссэн үнэ (₮)',
+            hint: 'Хүсэлтийн эхлэх үнээс авна; өөрчилж болно',
+            child: TextField(
+                controller: _target,
+                onChanged: (_) => setState(() {}),
+                keyboardType: TextInputType.number)),
+        Text(
+            n == null || n == 0
+                ? 'Хүссэн үнээ бичвэл шаардлагатай саналын тоо гарна.'
+                : 'Хүрэхэд ≈ ${fmtInt(n)} санал хэрэгтэй '
+                    '(${bidShareFormula(share, kBidValueMnt)} + алхам ${fmtMnt(inc)})',
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+      ]),
+    );
+  }
+
   Widget _two(Widget a, Widget b) => LayoutBuilder(
         builder: (context, c) => c.maxWidth < 420
             ? Column(children: [a, b])
@@ -400,6 +455,27 @@ class _AuctionFormState extends ConsumerState<AuctionForm> {
             child: TextField(
                 controller: _inc, keyboardType: TextInputType.number)),
       ),
+      const Divider(),
+      const SizedBox(height: 14),
+      _two(
+        FieldLabel('Эзний хувь (%)',
+            hint: '20-60, анхдагч 40',
+            child: TextField(
+                controller: _share,
+                onChanged: (_) => setState(() {}),
+                keyboardType: TextInputType.number)),
+        FieldLabel('Баталгаат доод дүн (₮)',
+            hint: 'Анхдагч 0',
+            child: TextField(
+                controller: _guarantee, keyboardType: TextInputType.number)),
+      ),
+      const Padding(
+        padding: EdgeInsets.only(bottom: 10),
+        child: Text(
+            'Анхаар: саналууд бага ирсэн ч эзэнд энэ дүнг платформ нөхөж төлнө — алдагдлын эрсдэлтэй. Зөвхөн эрэлт нь батлагдсан үед тохируулна.',
+            style: TextStyle(fontSize: 12, color: AdminColors.red)),
+      ),
+      _breakEven(),
       const Divider(),
       const SizedBox(height: 14),
       FieldLabel(

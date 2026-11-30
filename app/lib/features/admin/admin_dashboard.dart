@@ -153,6 +153,38 @@ class _DashboardBody extends StatelessWidget {
         ),
       ]),
       const SizedBox(height: 16),
+      _Grid(columnsFor: (w) => w >= 900 ? 4 : 2, children: [
+        KpiCard(
+          label: 'Платформын цэвэр орлого',
+          icon: LucideIcons.trendingUp,
+          value: fmtMnt(s.platformNetMnt),
+          sub: 'таамаг · $days өдөрт',
+          onTap: () => go('/admin/settlements'),
+        ),
+        KpiCard(
+          label: 'Эзэнд олгох дүн',
+          icon: LucideIcons.handCoins,
+          value: fmtMnt(s.sellerPayoutsMnt),
+          sub:
+              'бэлэн ${fmtMnt(s.sellerReadyMnt)} · олгосон ${fmtMnt(s.sellerPaidMnt)}',
+          onTap: () => go('/admin/settlements'),
+        ),
+        KpiCard(
+          label: 'Кредитийн өр төлбөр',
+          icon: LucideIcons.wallet,
+          value: fmtMnt(s.creditLiabilityMnt),
+          sub: '$days өдөрт олгосон ${fmtMnt(s.creditIssuedMnt)}',
+          onTap: () => go('/admin/users'),
+        ),
+        KpiCard(
+          label: 'Эзний зөвшөөрөл хүлээж буй',
+          icon: LucideIcons.fileCheck,
+          value: fmtInt(s.reqAwaitingConfirmation),
+          sub: '${fmtInt(s.settlementsReady)} олголт бэлэн',
+          onTap: () => go('/admin/requests'),
+        ),
+      ]),
+      const SizedBox(height: 16),
       LayoutBuilder(builder: (context, c) {
         if (c.maxWidth >= 900) {
           return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

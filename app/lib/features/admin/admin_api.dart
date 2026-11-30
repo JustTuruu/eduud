@@ -100,6 +100,15 @@ class AdminStats {
     required this.feedbackOpen,
     required this.pipeline,
     required this.topAuctions,
+    this.sellerPayoutsMnt = 0,
+    this.sellerPaidMnt = 0,
+    this.sellerReadyMnt = 0,
+    this.platformNetMnt = 0,
+    this.creditIssuedMnt = 0,
+    this.creditLiabilityMnt = 0,
+    this.settlementsAwaitingBuyer = 0,
+    this.settlementsReady = 0,
+    this.reqAwaitingConfirmation = 0,
   });
 
   final int usersTotal, usersNewToday, usersNew7d, usersBanned;
@@ -122,6 +131,12 @@ class AdminStats {
   final Pipeline pipeline;
   final List<TopAuction> topAuctions;
 
+  // Олголт (settlements): эзэнд олгох, платформын цэвэр орлогын таамаг, кредит.
+  final int sellerPayoutsMnt, sellerPaidMnt, sellerReadyMnt;
+  final int platformNetMnt, creditIssuedMnt, creditLiabilityMnt;
+  final int settlementsAwaitingBuyer, settlementsReady;
+  final int reqAwaitingConfirmation;
+
   /// Шалгах шаардлагатай нийт хүсэлт.
   int get requestsOpen => reqPending + reqReviewing + reqInfoRequested;
 
@@ -135,7 +150,17 @@ class AdminStats {
     final o = _m(j['orders']);
     final q = _m(j['requests']);
     final p = _m(j['pipeline']);
+    final st = _m(j['settlements']);
     return AdminStats(
+      sellerPayoutsMnt: _i(st['sellerPayoutsMnt']),
+      sellerPaidMnt: _i(st['sellerPaidMnt']),
+      sellerReadyMnt: _i(st['sellerReadyMnt']),
+      platformNetMnt: _i(st['platformNetMnt']),
+      creditIssuedMnt: _i(st['creditIssuedMnt']),
+      creditLiabilityMnt: _i(st['creditLiabilityMnt']),
+      settlementsAwaitingBuyer: _i(st['awaitingBuyer']),
+      settlementsReady: _i(st['readyCount']),
+      reqAwaitingConfirmation: _i(q['awaitingConfirmation']),
       usersTotal: _i(u['total']),
       usersNewToday: _i(u['newToday']),
       usersNew7d: _i(u['new7d']),
@@ -263,6 +288,11 @@ final adminRequestsProvider = FutureProvider.autoDispose
     .family<List<Json>, String>((ref, status) => _getList(ref,
         '/admin/auction-requests', status.isEmpty ? null : {'status': status}));
 
+/// Эзэнд олгох тооцоо; параметр нь төлөв ('' = бүгд).
+final adminSettlementsProvider = FutureProvider.autoDispose
+    .family<List<Json>, String>((ref, status) => _getList(
+        ref, '/admin/settlements', status.isEmpty ? null : {'status': status}));
+
 final adminUsersProvider = FutureProvider.autoDispose
     .family<List<Json>, String>(
         (ref, q) => _getList(ref, '/admin/users', q.isEmpty ? null : {'q': q}));
@@ -302,6 +332,14 @@ class AdminApi {
       _send('POST', '/admin/auctions/$id/publish');
   Future<Json> cancelAuction(String id) =>
       _send('POST', '/admin/auctions/$id/cancel');
+
+  Future<Json> sendTerms(String auctionId) =>
+      _send('POST', '/admin/auctions/$auctionId/send-terms');
+
+  Future<Json> markSettlementPaid(String auctionId, String note) => _send(
+      'POST',
+      '/admin/settlements/$auctionId/mark-paid',
+      {'note': note.isEmpty ? null : note});
 
   Future<Json> decideRequest(String id, String status, String note) => _send(
       'POST',

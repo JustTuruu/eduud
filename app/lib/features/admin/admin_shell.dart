@@ -35,6 +35,7 @@ const _sections = [
   _NavSection('Мөнгө', [
     _NavItem('/admin/orders', 'Захиалга', LucideIcons.package),
     _NavItem('/admin/payments', 'Төлбөр', LucideIcons.creditCard),
+    _NavItem('/admin/settlements', 'Олголт', LucideIcons.handCoins),
   ]),
 ];
 

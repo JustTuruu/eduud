@@ -6,7 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'package:go_router/go_router.dart';
+
 import '../../core/api/api_client.dart';
+import '../../core/api/socket_client.dart';
 import '../../core/models.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/app_nav_bar.dart';
@@ -14,15 +17,33 @@ import '../../shared/form_widgets.dart';
 import '../../shared/responsive.dart';
 import '../../shared/widgets.dart';
 import '../wallet/sub_page.dart';
+import 'request_logic.dart';
 import 'request_validators.dart';
 import '../../shared/top_toast.dart';
 
+/// Миний хүсэлтүүд. Socket-ийн `request_updated` / `payout_updated` ирэхэд,
+/// мөн идэвхтэй (товлогдсон/явагдаж буй) дуудлага байвал 15 секунд тутам
+/// шинэчлэгдэнэ.
 final myRequestsProvider =
     FutureProvider.autoDispose<List<AuctionRequest>>((ref) async {
+  final socket = ref.watch(socketProvider);
+  void refresh(dynamic _) => ref.invalidateSelf();
+  socket.on('request_updated', refresh);
+  socket.on('payout_updated', refresh);
+  ref.onDispose(() {
+    socket.off('request_updated', refresh);
+    socket.off('payout_updated', refresh);
+  });
+
   final res = await ref.watch(dioProvider).get('/auction-requests/mine');
-  return (res.data as List)
+  final list = (res.data as List)
       .map((e) => AuctionRequest.fromJson(e as Map<String, dynamic>))
       .toList();
+  if (list.any((r) => r.auction?.isActive ?? false)) {
+    final timer = Timer(const Duration(seconds: 15), ref.invalidateSelf);
+    ref.onDispose(timer.cancel);
+  }
+  return list;
 });
 
 /// Ангилал: backend-ээс (GET /categories), алдаа гарвал доорх жагсаалт.
@@ -86,6 +107,76 @@ class RequestsScreen extends ConsumerWidget {
     }
   }
 
+  Future<void> _termsAction(BuildContext context, WidgetRef ref,
+      AuctionRequest r, String action) async {
+    final String? note;
+    final String path;
+    Map<String, dynamic>? body;
+    switch (action) {
+      case 'accept':
+        note = await showDialog<String>(
+          context: context,
+          builder: (_) => const _NoteDialog(
+            title: 'Нөхцөлийг зөвшөөрөх үү?',
+            message: 'Зөвшөөрсний дараа зохион байгуулагч дуудлагыг нийтэлнэ. '
+                'Олгох дүн нь ирсэн саналын тооноос хамаарна.',
+            confirmLabel: 'Зөвшөөрөх',
+          ),
+        );
+        path = 'accept';
+      case 'revise':
+        note = await showDialog<String>(
+          context: context,
+          builder: (_) => const _NoteDialog(
+            title: 'Засвар хүсэх',
+            message: 'Ямар засвар хэрэгтэйг бичнэ үү.',
+            hint: 'Жишээ: эхлэх үнийг өөрчилнө үү',
+            field: true,
+            required: true,
+            confirmLabel: 'Илгээх',
+          ),
+        );
+        path = 'revise';
+        if (note != null) body = {'note': note};
+      default:
+        note = await showDialog<String>(
+          context: context,
+          builder: (_) => const _NoteDialog(
+            title: 'Татгалзах уу?',
+            message: 'Татгалзвал энэ дуудлага цуцлагдах бөгөөд буцаах '
+                'боломжгүй.',
+            hint: 'Шалтгаан (заавал биш)',
+            field: true,
+            danger: true,
+            confirmLabel: 'Татгалзах',
+          ),
+        );
+        path = 'decline';
+        if (note != null) {
+          body = note.isEmpty ? <String, dynamic>{} : {'reason': note};
+        }
+    }
+    if (note == null) return;
+    try {
+      await ref
+          .read(dioProvider)
+          .post('/auction-requests/${r.id}/terms/$path', data: body);
+      ref.invalidate(myRequestsProvider);
+      if (!context.mounted) return;
+      showTopToast(
+          context,
+          switch (action) {
+            'accept' => 'Нөхцөлийг зөвшөөрлөө.',
+            'revise' => 'Засварын хүсэлт илгээгдлээ.',
+            _ => 'Та нөхцөлөөс татгалзлаа.',
+          },
+          kind: TopToastKind.success);
+    } catch (e) {
+      if (!context.mounted) return;
+      showTopToast(context, apiErrorMessage(e), kind: TopToastKind.error);
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
@@ -116,11 +207,13 @@ class RequestsScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              const _ProcessStepper(),
+              _ProcessStepper(
+                  active: overallStep(history.valueOrNull ?? const [])),
               const SizedBox(height: 16),
               _NewRequestCard(onTap: () => _openForm(context)),
               const SizedBox(height: 28),
               history.when(
+                skipLoadingOnReload: true,
                 loading: () => const Column(children: [
                   Skeleton(height: 72, radius: 16),
                   SizedBox(height: 8),
@@ -153,6 +246,8 @@ class RequestsScreen extends ConsumerWidget {
                                   : null,
                               onCancel: () =>
                                   unawaited(_cancel(context, ref, r)),
+                              onTerms: (a) =>
+                                  unawaited(_termsAction(context, ref, r, a)),
                             ),
                         ],
                       ),
@@ -222,7 +317,10 @@ class _NewRequestCard extends StatelessWidget {
 
 /// Үйл явцын 5 алхам — нягт хэвтээ stepper.
 class _ProcessStepper extends StatelessWidget {
-  const _ProcessStepper();
+  const _ProcessStepper({this.active});
+
+  /// Идэвхтэй алхам (0..4), 5 = бүгд дууссан, null = хүсэлт байхгүй.
+  final int? active;
 
   static const _steps = [
     (LucideIcons.send, 'Хүсэлт илгээх'),
@@ -231,6 +329,33 @@ class _ProcessStepper extends StatelessWidget {
     (LucideIcons.gavel, 'Зарлагдах'),
     (LucideIcons.wallet, 'Төлбөр авах'),
   ];
+
+  Widget _stepDot(int i) {
+    final a = active;
+    final done = a != null && i < a;
+    final current = a != null && i == a;
+    final future = a != null && i > a;
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: done
+            ? AppColors.accent
+            : future
+                ? AppColors.fill
+                : AppColors.accent.withValues(alpha: 0.14),
+        border: current ? Border.all(color: AppColors.accent, width: 2) : null,
+      ),
+      child: Icon(done ? LucideIcons.check : _steps[i].$1,
+          size: 18,
+          color: done
+              ? Colors.white
+              : future
+                  ? AppColors.muted
+                  : AppColors.accent),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -247,16 +372,7 @@ class _ProcessStepper extends StatelessWidget {
             for (var i = 0; i < _steps.length; i++)
               Expanded(
                 child: Column(children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppColors.accent.withValues(alpha: 0.14),
-                    ),
-                    child: Icon(_steps[i].$1,
-                        size: 18, color: AppColors.accent),
-                  ),
+                  _stepDot(i),
                   const SizedBox(height: 6),
                   Text('${i + 1}. ${_steps[i].$2}',
                       textAlign: TextAlign.center,
@@ -306,7 +422,8 @@ class _EmptyCta extends StatelessWidget {
         const SizedBox(height: 6),
         Text('Барааныхаа зураг, тайлбарыг илгээхэд л хангалттай.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 14, height: 1.35, color: AppColors.muted)),
+            style:
+                TextStyle(fontSize: 14, height: 1.35, color: AppColors.muted)),
         const SizedBox(height: 16),
         PrimaryButton(label: 'Хүсэлт илгээх', onPressed: onTap),
       ]),
@@ -360,26 +477,15 @@ class _HowItWorks extends StatelessWidget {
   }
 }
 
-Color _statusColor(String s) => switch (s) {
-      'approved' => AppColors.success,
-      'rejected' => AppColors.danger,
-      'pending' || 'info_requested' => AppColors.warn,
-      'reviewing' => const Color(0xFF0A84FF),
-      _ => AppColors.muted,
+Color _toneColor(StatusTone t) => switch (t) {
+      StatusTone.success => AppColors.success,
+      StatusTone.danger => AppColors.danger,
+      StatusTone.warn => AppColors.warn,
+      StatusTone.info => const Color(0xFF0A84FF),
+      StatusTone.muted => AppColors.muted,
     };
 
-/// Төлвийг энгийн хэлээр тайлбарлана.
-String _statusHint(String s) => switch (s) {
-      'draft' => 'Ноорог хадгалагдсан — засаад илгээнэ үү.',
-      'pending' => 'Хүсэлт хүлээн авлаа. Зохион байгуулагч удахгүй хянана.',
-      'reviewing' => 'Зохион байгуулагч хянаж байна.',
-      'info_requested' => 'Нэмэлт мэдээлэл шаардлагатай — засаад дахин илгээнэ үү.',
-      'approved' =>
-        'Зөвшөөрөгдлөө. Нөхцөлөө зөвшөөрсний дараа дуудлага зарлагдана.',
-      'rejected' => 'Уучлаарай, энэ удаа хүсэлт татгалзагдлаа.',
-      'cancelled' => 'Та энэ хүсэлтийг цуцалсан.',
-      _ => '',
-    };
+Color _statusColor(String s) => _toneColor(requestTone(s));
 
 class _StatusPill extends StatelessWidget {
   const _StatusPill(this.status);
@@ -408,11 +514,13 @@ class _RequestRow extends StatelessWidget {
   const _RequestRow({
     required this.item,
     required this.onCancel,
+    required this.onTerms,
     this.onEdit,
   });
 
   final AuctionRequest item;
   final VoidCallback onCancel;
+  final void Function(String action) onTerms;
   final VoidCallback? onEdit;
 
   @override
@@ -457,9 +565,9 @@ class _RequestRow extends StatelessWidget {
             ].join(' · '),
             style: meta,
           ),
-          if (_statusHint(item.status).isNotEmpty) ...[
+          if (requestHint(item).isNotEmpty) ...[
             const SizedBox(height: 4),
-            Text(_statusHint(item.status),
+            Text(requestHint(item),
                 style: meta.copyWith(
                     color: _statusColor(item.status),
                     fontWeight: FontWeight.w500)),
@@ -475,6 +583,26 @@ class _RequestRow extends StatelessWidget {
               child: Text('“$note”',
                   style: meta.copyWith(fontStyle: FontStyle.italic)),
             ),
+          ],
+          if ((item.ownerNote ?? '').trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text('Таны тэмдэглэл: “${item.ownerNote!.trim()}”',
+                style: meta.copyWith(fontStyle: FontStyle.italic)),
+          ],
+          if (item.awaitingTerms && item.auction != null) ...[
+            const SizedBox(height: 12),
+            _TermsCard(
+                request: item, auction: item.auction!, onAction: onTerms),
+          ],
+          if (item.auction != null &&
+              item.auction!.isActive &&
+              item.status == 'confirmed') ...[
+            const SizedBox(height: 12),
+            _AuctionProgress(auction: item.auction!),
+          ],
+          if (item.auction?.settlement != null) ...[
+            const SizedBox(height: 12),
+            _SettlementCard(settlement: item.auction!.settlement!),
           ],
           if (onEdit != null || item.canCancel)
             Padding(
@@ -509,6 +637,305 @@ class _RequestRow extends StatelessWidget {
       button: true,
       label: item.title,
       child: AnimatedPressable(onPressed: onEdit, scale: 0.99, child: content),
+    );
+  }
+}
+
+/// Эзэнд харуулах нөхцөлийн карт: огноо, үнэ, хувь, баталгаа, таамаглал.
+class _TermsCard extends StatelessWidget {
+  const _TermsCard(
+      {required this.request, required this.auction, required this.onAction});
+
+  final AuctionRequest request;
+  final OwnerAuction auction;
+  final void Function(String action) onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = auction;
+    final df = DateFormat('yyyy.MM.dd HH:mm');
+    final deadline = request.confirmDeadline;
+    Widget row(String k, String v) => Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(
+                width: 112,
+                child: Text(k,
+                    style: TextStyle(fontSize: 13, color: AppColors.muted))),
+            Expanded(
+                child: Text(v,
+                    style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.ink))),
+          ]),
+        );
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.accent.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Дуудлагын нөхцөл',
+            style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: AppColors.ink)),
+        if (deadline != null) ...[
+          const SizedBox(height: 2),
+          Text(
+              'Шийдэх хугацаа: ${deadlineText(deadline, DateTime.now())} '
+              '(${df.format(deadline.toLocal())} хүртэл)',
+              style: TextStyle(fontSize: 12, color: AppColors.warn)),
+        ],
+        const SizedBox(height: 12),
+        if (a.startsAt != null) row('Эхлэх', df.format(a.startsAt!.toLocal())),
+        if (a.endsAt != null) row('Дуусах', df.format(a.endsAt!.toLocal())),
+        row('Эхлэх үнэ', mntText(a.startPrice)),
+        row('Үнийн алхам', mntText(a.increment)),
+        const Divider(height: 20),
+        Text(bidShareFormula(a.sellerSharePct, a.bidValueMnt),
+            style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: AppColors.ink)),
+        const SizedBox(height: 4),
+        Text('Эцсийн үнэ бүхэлдээ танд',
+            style: TextStyle(fontSize: 14, color: AppColors.ink)),
+        if (a.guaranteeMnt > 0) ...[
+          const SizedBox(height: 4),
+          Text('Баталгаат доод дүн: ${mntText(a.guaranteeMnt)}',
+              style: TextStyle(fontSize: 14, color: AppColors.ink)),
+        ],
+        if (a.estimates.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text('Таамаглалт олгох дүн',
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.muted)),
+          const SizedBox(height: 4),
+          for (final e in a.estimates)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 3),
+              child: Text(estimateText(e),
+                  style: TextStyle(fontSize: 14, color: AppColors.ink)),
+            ),
+          Text('Таамаг нь бодит дүнтэй зөрж болно.',
+              style: TextStyle(fontSize: 12, color: AppColors.muted)),
+        ],
+        const SizedBox(height: 14),
+        PrimaryButton(label: 'Зөвшөөрөх', onPressed: () => onAction('accept')),
+        const SizedBox(height: 4),
+        Row(children: [
+          Expanded(
+            child: TextButton(
+                onPressed: () => onAction('revise'),
+                child: const Text('Засвар хүсэх')),
+          ),
+          Expanded(
+            child: TextButton(
+                onPressed: () => onAction('decline'),
+                style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+                child: const Text('Татгалзах')),
+          ),
+        ]),
+      ]),
+    );
+  }
+}
+
+/// Товлогдсон / явагдаж буй дуудлагын бодит явц.
+class _AuctionProgress extends StatelessWidget {
+  const _AuctionProgress({required this.auction});
+
+  final OwnerAuction auction;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = auction;
+    Widget stat(String k, String v) => Expanded(
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(k, style: TextStyle(fontSize: 12, color: AppColors.muted)),
+            const SizedBox(height: 2),
+            Text(v,
+                style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.ink)),
+          ]),
+        );
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.fill,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(a.status == 'live' ? 'Явагдаж байна' : 'Товлогдсон',
+            style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.accent)),
+        const SizedBox(height: 8),
+        Row(children: [
+          stat('Санал', '${a.bidCount}'),
+          stat('Одоогийн үнэ', mntText(a.currentPrice)),
+        ]),
+        const SizedBox(height: 10),
+        Text('Одоогийн тооцоолсон дүн',
+            style: TextStyle(fontSize: 12, color: AppColors.muted)),
+        Text(mntText(a.currentPayoutMnt),
+            style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: AppColors.ink)),
+        TextButton(
+          onPressed: () => context.push('/auctions/${a.id}'),
+          style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(44, 32),
+              alignment: Alignment.centerLeft),
+          child: const Text('Дуудлагыг харах'),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Дууссан дуудлагын олголтын задаргаа ба төлөв.
+class _SettlementCard extends StatelessWidget {
+  const _SettlementCard({required this.settlement});
+
+  final OwnerSettlement settlement;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = settlement;
+    final color = _toneColor(settlementTone(s.status));
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Олголтын тооцоо',
+            style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: AppColors.ink)),
+        const SizedBox(height: 8),
+        for (final l in payoutBreakdown(s))
+          Padding(
+            padding: EdgeInsets.only(bottom: 4, top: l.total ? 6 : 0),
+            child: Row(children: [
+              Expanded(
+                  child: Text(l.label,
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight:
+                              l.total ? FontWeight.w700 : FontWeight.w400,
+                          color: AppColors.ink))),
+              Text(mntText(l.amountMnt),
+                  style: TextStyle(
+                      fontSize: l.total ? 16 : 14,
+                      fontWeight: l.total ? FontWeight.w700 : FontWeight.w500,
+                      color: AppColors.ink)),
+            ]),
+          ),
+        const SizedBox(height: 6),
+        Text(settlementStatusLabel(s.status),
+            style: TextStyle(
+                fontSize: 13, fontWeight: FontWeight.w600, color: color)),
+        if (s.status == 'paid') ...[
+          if (s.paidAt != null)
+            Text(DateFormat('yyyy.MM.dd HH:mm').format(s.paidAt!.toLocal()),
+                style: TextStyle(fontSize: 12, color: AppColors.muted)),
+          if ((s.payoutNote ?? '').trim().isNotEmpty)
+            Text('Тэмдэглэл: ${s.payoutNote!.trim()}',
+                style: TextStyle(fontSize: 12, color: AppColors.muted)),
+        ],
+      ]),
+    );
+  }
+}
+
+/// Баталгаажуулах / тэмдэглэл авах dialog. Буцаах утга: null = болих,
+/// '' = тэмдэглэлгүй баталгаажуулсан, бусад = тэмдэглэл.
+class _NoteDialog extends StatefulWidget {
+  const _NoteDialog({
+    required this.title,
+    required this.message,
+    required this.confirmLabel,
+    this.hint,
+    this.field = false,
+    this.required = false,
+    this.danger = false,
+  });
+
+  final String title, message, confirmLabel;
+  final String? hint;
+  final bool field, required, danger;
+
+  @override
+  State<_NoteDialog> createState() => _NoteDialogState();
+}
+
+class _NoteDialogState extends State<_NoteDialog> {
+  final _ctrl = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final v = _ctrl.text.trim();
+    if (widget.required && v.isEmpty) {
+      setState(() => _error = 'Тэмдэглэл бичнэ үү.');
+      return;
+    }
+    Navigator.pop(context, v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(widget.message),
+          if (widget.field) ...[
+            const SizedBox(height: 12),
+            TextField(
+              controller: _ctrl,
+              maxLines: 3,
+              maxLength: 500,
+              decoration:
+                  InputDecoration(hintText: widget.hint, errorText: _error),
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Болих')),
+        TextButton(
+          onPressed: _submit,
+          style: widget.danger
+              ? TextButton.styleFrom(foregroundColor: AppColors.danger)
+              : null,
+          child: Text(widget.confirmLabel),
+        ),
+      ],
     );
   }
 }
@@ -763,8 +1190,9 @@ class _RequestFormPageState extends ConsumerState<_RequestFormPage> {
                 label: 'Ангилал',
                 child: AppChoiceChips<String>(
                   options: [
-                    for (final c in ref.watch(requestCategoriesProvider).valueOrNull ??
-                        _categories)
+                    for (final c
+                        in ref.watch(requestCategoriesProvider).valueOrNull ??
+                            _categories)
                       ChipOption(c, c)
                   ],
                   selected: _category,

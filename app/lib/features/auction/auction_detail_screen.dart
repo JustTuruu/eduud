@@ -18,6 +18,7 @@ import '../../shared/live_countdown_text.dart';
 import '../../shared/widgets.dart';
 import '../auth/auth_controller.dart';
 import '../home/auction_tiles.dart' show ArtPlaceholder;
+import '../requests/request_logic.dart';
 import 'consent_sheet.dart';
 import '../home/auction_timing.dart';
 import 'image_peek.dart';
@@ -203,19 +204,22 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen> {
     Widget body;
     Widget? bottomBar;
     if (a != null) {
-      final bid = a.status == 'live'
-          ? BidControl(
-              meId: me?.id,
-              balance: me?.balance ?? 0,
-              error: _bidError,
-              busy: _bidding,
-              step: _step,
-              onStep: (v) => setState(() => _step = v),
-              onBid: _bid,
-              onLogin: _requireLogin,
-              onTopUp: () => context.push('/wallet'),
-            )
-          : null;
+      final isSeller = me != null && a.sellerId != null && a.sellerId == me.id;
+      final bid = a.status == 'live' && isSeller
+          ? const _OwnAuctionNotice()
+          : a.status == 'live'
+              ? BidControl(
+                  meId: me?.id,
+                  balance: me?.balance ?? 0,
+                  error: _bidError,
+                  busy: _bidding,
+                  step: _step,
+                  onStep: (v) => setState(() => _step = v),
+                  onBid: _bid,
+                  onLogin: _requireLogin,
+                  onTopUp: () => context.push('/wallet'),
+                )
+              : null;
       body = _buildData(a, me?.id, wide, bid);
       if (bid != null && !wide) bottomBar = _BidBar(child: bid);
     } else if (detailAsync.hasError) {
@@ -281,6 +285,11 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen> {
           alignment: Alignment.centerLeft,
           child: AnimatedPrice(amount: a.currentPrice, fontSize: 34),
         ),
+      if (bidSpendText(a.bidCount, a.bidValueMnt) != null) ...[
+        const SizedBox(height: 6),
+        Text(bidSpendText(a.bidCount, a.bidValueMnt)!,
+            style: TextStyle(fontSize: 12, color: AppColors.muted)),
+      ],
       const SizedBox(height: 16),
       TimingCard(
         auction: a,
@@ -289,8 +298,7 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen> {
           if (mounted) unawaited(controller.reload());
         }),
       ),
-      if (ended && meId != null && !iWon)
-        _CreditEarnedLine(auctionId: a.id),
+      if (ended && meId != null && !iWon) _CreditEarnedLine(auctionId: a.id),
       if (ended && iWon) ...[
         const SizedBox(height: 20),
         PrimaryButton(
@@ -368,6 +376,31 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Барааны эзэнд bid хийх хэсгийн оронд харагдана (өөрийн бараанд санал
+/// өгөхийг хориглосон).
+class _OwnAuctionNotice extends StatelessWidget {
+  const _OwnAuctionNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.fill,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(children: [
+        Icon(LucideIcons.info, size: 18, color: AppColors.muted),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text('Энэ таны бараа — та санал өгөх боломжгүй',
+              style: TextStyle(fontSize: 14, color: AppColors.ink)),
+        ),
+      ]),
     );
   }
 }
@@ -949,7 +982,8 @@ class TimingCardState extends State<TimingCard> {
 /// Кредит олгогдоогүй (эсвэл оролцоогүй) бол юу ч харуулахгүй.
 final myCreditProvider =
     FutureProvider.autoDispose.family<MyCredit, String>((ref, auctionId) async {
-  final res = await ref.watch(dioProvider).get('/auctions/$auctionId/my-credit');
+  final res =
+      await ref.watch(dioProvider).get('/auctions/$auctionId/my-credit');
   return MyCredit.fromJson(res.data as Map<String, dynamic>);
 });
 

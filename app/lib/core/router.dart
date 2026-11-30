@@ -13,6 +13,7 @@ import '../features/admin/admin_feedback.dart';
 import '../features/admin/admin_orders.dart';
 import '../features/admin/admin_payments.dart';
 import '../features/admin/admin_requests.dart';
+import '../features/admin/admin_settlements.dart';
 import '../features/admin/admin_shell.dart';
 import '../features/admin/admin_users.dart';
 import '../features/auth/auth_controller.dart';
@@ -209,6 +210,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             ('/admin/users', const AdminUsersScreen()),
             ('/admin/orders', const AdminOrdersScreen()),
             ('/admin/payments', const AdminPaymentsScreen()),
+            ('/admin/settlements', const AdminSettlementsScreen()),
             ('/admin/feedback', const AdminFeedbackScreen()),
           ])
             GoRoute(

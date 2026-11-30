@@ -79,4 +79,44 @@ void main() {
     expect(find.text('Хэрхэн явагддаг вэ'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Нөхцөл хүлээж буй хүсэлтэд нөхцөлийн карт, товчнууд',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_app([
+      AuctionRequest(
+        id: 'r2',
+        title: 'MacBook',
+        description: '',
+        status: 'awaiting_confirmation',
+        createdAt: DateTime(2026, 11, 1),
+        confirmDeadline: DateTime.now().add(const Duration(hours: 30)),
+        auction: const OwnerAuction(
+          id: 'a1',
+          status: 'draft',
+          startPrice: 1000,
+          increment: 2,
+          guaranteeMnt: 50000,
+          estimates: [
+            PayoutEstimate(
+                kind: 'fixed',
+                bids: 500,
+                finalPriceMnt: 1000,
+                payoutMnt: 131000),
+          ],
+        ),
+      ),
+    ]));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Нөхцөл хүлээж байна'), findsOneWidget);
+    expect(find.text('Санал бүрээс танд: 40% × 650₮ = 260₮'), findsOneWidget);
+    expect(find.text('Эцсийн үнэ бүхэлдээ танд'), findsOneWidget);
+    expect(find.textContaining('500 санал → ~131,000₮'), findsOneWidget);
+    expect(find.text('Зөвшөөрөх'), findsOneWidget);
+    expect(find.text('Засвар хүсэх'), findsOneWidget);
+    expect(find.text('Татгалзах'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

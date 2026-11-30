@@ -14,6 +14,9 @@ const _reqFilters = [
   ('reviewing', 'Хянаж байна'),
   ('info_requested', 'Мэдээлэл хүссэн'),
   ('approved', 'Зөвшөөрсөн'),
+  ('awaiting_confirmation', 'Эзний зөвшөөрөл'),
+  ('confirmed', 'Эзэн зөвшөөрсөн'),
+  ('declined', 'Эзэн татгалзсан'),
   ('rejected', 'Татгалзсан'),
 ];
 
@@ -127,6 +130,28 @@ class _RequestDetailState extends ConsumerState<_RequestDetail> {
     Navigator.pop(context);
   }
 
+  Future<void> _sendTerms() async {
+    final yes = await confirmDialog(context,
+        title: 'Нөхцөл илгээх үү?',
+        message:
+            'Эзэнд дуудлагын нөхцөл (хувь, баталгаа, таамаглал) очиж, зөвшөөрөх хүртэл дуудлагыг засах боломжгүй.',
+        confirmLabel: 'Илгээх');
+    if (!yes || !mounted) return;
+    setState(() => _busy = 'terms');
+    final ok = await runAdminAction(
+        context,
+        () => ref
+            .read(adminApiProvider)
+            .sendTerms(jStr(widget.item, 'auctionId')),
+        success: 'Нөхцөл илгээгдлээ');
+    if (!mounted) return;
+    setState(() => _busy = null);
+    if (ok) {
+      ref.invalidate(adminRequestsProvider);
+      Navigator.pop(context);
+    }
+  }
+
   Widget _row(String k, String v) => Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -196,8 +221,48 @@ class _RequestDetailState extends ConsumerState<_RequestDetail> {
         ]),
       ] else if (jStr(r, 'adminNote').isNotEmpty)
         _row('Тэмдэглэл', jStr(r, 'adminNote')),
+      if (jStr(r, 'ownerNote').isNotEmpty) ...[
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AdminColors.red.withValues(alpha: 0.07),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(
+                jStr(r, 'status') == 'declined'
+                    ? 'Эзний татгалзсан шалтгаан'
+                    : 'Эзний засварын хүсэлт',
+                style:
+                    const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 4),
+            SelectableText(jStr(r, 'ownerNote'),
+                style: const TextStyle(fontSize: 14)),
+          ]),
+        ),
+      ],
+      if (jStr(r, 'status') == 'awaiting_confirmation') ...[
+        const SizedBox(height: 8),
+        _row('Хугацаа', 'Эзэн ${fmtDate(r['confirmDeadline'])} хүртэл шийднэ'),
+      ],
+      if (jStr(r, 'status') == 'confirmed') ...[
+        const SizedBox(height: 8),
+        const Text('Эзэн зөвшөөрсөн — нийтлэх боломжтой',
+            style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AdminColors.accentDark)),
+      ],
+      if (jStr(r, 'status') == 'declined')
+        const Padding(
+          padding: EdgeInsets.only(top: 8),
+          child: Text('Эзэн татгалзсан — дуудлага цуцлагдсан',
+              style: TextStyle(fontSize: 13, color: AdminColors.red)),
+        ),
       if (jStr(r, 'status') == 'approved') ...[
-        const SizedBox(height: 4),
+        const SizedBox(height: 8),
         if (jStr(r, 'auctionId').isEmpty)
           Align(
             alignment: Alignment.centerLeft,
@@ -205,7 +270,18 @@ class _RequestDetailState extends ConsumerState<_RequestDetail> {
                 kind: BtnKind.primary, onPressed: _createAuction),
           )
         else
-          _row('Дуудлага', 'Үүсгэсэн'),
+          Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                const Text('Дуудлага үүссэн',
+                    style: TextStyle(fontSize: 13, color: AdminColors.muted)),
+                AdminButton('Нөхцөл илгээх',
+                    kind: BtnKind.primary,
+                    busy: _busy == 'terms',
+                    onPressed: _busy != null ? null : _sendTerms),
+              ]),
       ],
     ]);
   }

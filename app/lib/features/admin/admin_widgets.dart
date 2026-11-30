@@ -93,7 +93,7 @@ class KpiCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-        height: 118,
+        height: 124,
         child: Material(
           color: AdminColors.panel,
           shape: RoundedRectangleBorder(
@@ -193,6 +193,11 @@ StatusPill pillFor(String status) {
     'info_requested' => ('Мэдээлэл хүссэн', PillTone.orange),
     'approved' => ('Зөвшөөрсөн', PillTone.green),
     'rejected' => ('Татгалзсан', PillTone.red),
+    'awaiting_confirmation' => ('Эзний зөвшөөрөл хүлээж буй', PillTone.orange),
+    'confirmed' => ('Эзэн зөвшөөрсөн', PillTone.green),
+    'declined' => ('Эзэн татгалзсан', PillTone.red),
+    'awaiting_buyer' => ('Ялагчийг хүлээж буй', PillTone.orange),
+    'ready' => ('Олгоход бэлэн', PillTone.blue),
     'paid' => ('Төлсөн', PillTone.green),
     'expired' => ('Хугацаа дууссан', PillTone.red),
     'failed' => ('Амжилтгүй', PillTone.red),

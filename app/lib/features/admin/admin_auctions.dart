@@ -20,6 +20,11 @@ const _aucFilters = [
   ('cancelled', 'Цуцлагдсан'),
 ];
 
+/// Хүсэлтээс үүссэн дуудлагыг эзэн зөвшөөрөх хүртэл нийтэлж болохгүй.
+/// Хүсэлтгүй (хуучин) дуудлагад хориг байхгүй.
+bool publishBlocked(Json a) =>
+    jStr(a, 'requestId').isNotEmpty && jStr(a, 'requestStatus') != 'confirmed';
+
 /// Дуудлага худалдаа: жагсаалт, шүүлтүүр, засах, нийтлэх/цуцлах.
 /// Шинэ дуудлагыг энд үүсгэхгүй: зөвшөөрсөн хүсэлтээс (Хүсэлтүүд дэлгэц) үүсгэнэ.
 class AdminAuctionsScreen extends ConsumerWidget {
@@ -123,6 +128,14 @@ class AdminAuctionsScreen extends ConsumerWidget {
               AdminColumn('Үнэ',
                   (a) => cellText(fmtMnt(jInt(a, 'currentPrice')), num: true),
                   right: true),
+              AdminColumn(
+                  'Эзний хувь',
+                  (a) => cellText(
+                      a['sellerSharePct'] == null
+                          ? '—'
+                          : '${jInt(a, 'sellerSharePct')}%',
+                      num: true),
+                  right: true),
               AdminColumn('Санал',
                   (a) => cellText(fmtInt(jInt(a, 'bidCount')), num: true),
                   right: true),
@@ -137,10 +150,17 @@ class AdminAuctionsScreen extends ConsumerWidget {
                     ),
                   if (s == 'draft')
                     IconButton(
-                      tooltip: 'Нийтлэх',
-                      icon: const Icon(LucideIcons.send,
-                          size: 16, color: AdminColors.accentDark),
-                      onPressed: () => _publish(context, ref, a),
+                      tooltip: publishBlocked(a)
+                          ? 'Эзний зөвшөөрөл хүлээж байна'
+                          : 'Нийтлэх',
+                      icon: Icon(LucideIcons.send,
+                          size: 16,
+                          color: publishBlocked(a)
+                              ? AdminColors.faint
+                              : AdminColors.accentDark),
+                      onPressed: publishBlocked(a)
+                          ? null
+                          : () => _publish(context, ref, a),
                     ),
                   if (const ['draft', 'scheduled', 'live'].contains(s))
                     IconButton(

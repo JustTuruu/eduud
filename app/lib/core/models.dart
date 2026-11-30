@@ -6,6 +6,7 @@ class UserProfile {
   final String name;
   final String? avatarUrl;
   final String role;
+
   /// Санал илгээхэд ашиглагдах нийт эрх (төлбөртэй + урамшууллын).
   final int balance;
 
@@ -102,6 +103,9 @@ class AuctionSummary {
   /// Шатуудын хуваарь (байхгүй бол null — хуучин soft-close дүрэм).
   final List<AuctionRound>? rounds;
 
+  /// Нэг төлбөртэй саналын үнэлгээ (₮); хуучин дуудлагад null.
+  final int? bidValueMnt;
+
   AuctionSummary({
     required this.id,
     required this.title,
@@ -114,6 +118,7 @@ class AuctionSummary {
     this.lastBidder,
     this.increment,
     this.rounds,
+    this.bidValueMnt,
   });
 
   factory AuctionSummary.fromJson(Map<String, dynamic> j) => AuctionSummary(
@@ -130,6 +135,7 @@ class AuctionSummary {
             : Bidder.fromJson(j['lastBidder'] as Map<String, dynamic>),
         increment: j['increment'] as int?,
         rounds: parseRounds(j['rounds']),
+        bidValueMnt: (j['bidValueMnt'] as num?)?.toInt(),
       );
 
   /// Realtime event ирэхэд өөрчлөгдөх талбаруудыг л шинэчилнэ.
@@ -152,6 +158,7 @@ class AuctionSummary {
         lastBidder: lastBidder ?? this.lastBidder,
         increment: increment,
         rounds: rounds,
+        bidValueMnt: bidValueMnt,
       );
 }
 
@@ -198,6 +205,12 @@ class AuctionDetail {
   /// Шатуудын хуваарь (байхгүй бол null — хуучин soft-close дүрэм).
   final List<AuctionRound>? rounds;
 
+  /// Барааны эзний id (хүсэлтээс үүссэн дуудлагад; хуучинд null).
+  final String? sellerId;
+
+  /// Нэг төлбөртэй саналын үнэлгээ (₮); хуучин дуудлагад null.
+  final int? bidValueMnt;
+
   AuctionDetail({
     required this.id,
     required this.title,
@@ -216,6 +229,8 @@ class AuctionDetail {
     this.extendSec = 0,
     this.hardCloseAt,
     this.rounds,
+    this.sellerId,
+    this.bidValueMnt,
   });
 
   factory AuctionDetail.fromJson(Map<String, dynamic> j) => AuctionDetail(
@@ -243,6 +258,8 @@ class AuctionDetail {
             ? null
             : DateTime.parse(j['hardCloseAt'] as String),
         rounds: parseRounds(j['rounds']),
+        sellerId: j['sellerId'] as String?,
+        bidValueMnt: (j['bidValueMnt'] as num?)?.toInt(),
       );
 
   AuctionDetail copyWith({
@@ -271,6 +288,8 @@ class AuctionDetail {
         extendSec: extendSec,
         hardCloseAt: hardCloseAt,
         rounds: rounds,
+        sellerId: sellerId,
+        bidValueMnt: bidValueMnt,
       );
 }
 
@@ -483,6 +502,137 @@ class OrderItem {
   }
 }
 
+/// Эзэнд харуулах таамаглалт дүн: N санал ирвэл эцсийн үнэ, олгох дүн.
+class PayoutEstimate {
+  final String kind; // fixed | categoryAverage
+  final int bids;
+  final int finalPriceMnt;
+  final int payoutMnt;
+
+  const PayoutEstimate({
+    required this.kind,
+    required this.bids,
+    required this.finalPriceMnt,
+    required this.payoutMnt,
+  });
+
+  bool get isCategoryAverage => kind == 'categoryAverage';
+
+  factory PayoutEstimate.fromJson(Map<String, dynamic> j) => PayoutEstimate(
+        kind: (j['kind'] ?? 'fixed').toString(),
+        bids: _num(j['bids']),
+        finalPriceMnt: _num(j['finalPriceMnt']),
+        payoutMnt: _num(j['payoutMnt']),
+      );
+}
+
+/// Дуудлага дууссаны дараах эзний тооцоо.
+class OwnerSettlement {
+  final int payoutMnt;
+
+  /// awaiting_buyer | ready | paid
+  final String status;
+  final DateTime? paidAt;
+  final String? payoutNote;
+  final int bidShareMnt;
+  final int guaranteeTopupMnt;
+  final int finalPriceCollectedMnt;
+  final int totalBids;
+
+  const OwnerSettlement({
+    required this.payoutMnt,
+    required this.status,
+    this.paidAt,
+    this.payoutNote,
+    this.bidShareMnt = 0,
+    this.guaranteeTopupMnt = 0,
+    this.finalPriceCollectedMnt = 0,
+    this.totalBids = 0,
+  });
+
+  factory OwnerSettlement.fromJson(Map<String, dynamic> j) => OwnerSettlement(
+        payoutMnt: _num(j['payoutMnt']),
+        status: (j['status'] ?? 'awaiting_buyer').toString(),
+        paidAt: _date(j['paidAt']),
+        payoutNote: j['payoutNote'] as String?,
+        bidShareMnt: _num(j['bidShareMnt']),
+        guaranteeTopupMnt: _num(j['guaranteeTopupMnt']),
+        finalPriceCollectedMnt: _num(j['finalPriceCollectedMnt']),
+        totalBids: _num(j['totalBids']),
+      );
+}
+
+/// Хүсэлтээс үүссэн дуудлага (эзний харах хэсэг).
+class OwnerAuction {
+  final String id;
+  final String status;
+  final String title;
+  final DateTime? startsAt;
+  final DateTime? endsAt;
+  final DateTime? hardCloseAt;
+  final int startPrice;
+  final int increment;
+  final int sellerSharePct;
+  final int guaranteeMnt;
+  final int bidValueMnt;
+  final int bidCount;
+  final int currentPrice;
+  final List<PayoutEstimate> estimates;
+  final int currentPayoutMnt;
+  final OwnerSettlement? settlement;
+
+  const OwnerAuction({
+    required this.id,
+    required this.status,
+    this.title = '',
+    this.startsAt,
+    this.endsAt,
+    this.hardCloseAt,
+    this.startPrice = 0,
+    this.increment = 0,
+    this.sellerSharePct = 40,
+    this.guaranteeMnt = 0,
+    this.bidValueMnt = 650,
+    this.bidCount = 0,
+    this.currentPrice = 0,
+    this.estimates = const [],
+    this.currentPayoutMnt = 0,
+    this.settlement,
+  });
+
+  bool get isActive => status == 'scheduled' || status == 'live';
+
+  factory OwnerAuction.fromJson(Map<String, dynamic> j) => OwnerAuction(
+        id: (j['id'] ?? '').toString(),
+        status: (j['status'] ?? 'draft').toString(),
+        title: (j['title'] ?? '').toString(),
+        startsAt: _date(j['startsAt']),
+        endsAt: _date(j['endsAt']),
+        hardCloseAt: _date(j['hardCloseAt']),
+        startPrice: _num(j['startPrice']),
+        increment: _num(j['increment']),
+        sellerSharePct:
+            j['sellerSharePct'] == null ? 40 : _num(j['sellerSharePct']),
+        guaranteeMnt: _num(j['guaranteeMnt']),
+        bidValueMnt: j['bidValueMnt'] == null ? 650 : _num(j['bidValueMnt']),
+        bidCount: _num(j['bidCount']),
+        currentPrice: _num(j['currentPrice']),
+        estimates: [
+          for (final e in (j['estimates'] as List? ?? const []))
+            if (e is Map) PayoutEstimate.fromJson(Map<String, dynamic>.from(e)),
+        ],
+        currentPayoutMnt: _num(j['currentPayoutMnt']),
+        settlement: j['settlement'] is Map
+            ? OwnerSettlement.fromJson(
+                Map<String, dynamic>.from(j['settlement'] as Map))
+            : null,
+      );
+}
+
+int _num(dynamic v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? 0;
+
+DateTime? _date(dynamic v) => v == null ? null : DateTime.tryParse('$v');
+
 /// Дуудлага худалдаа зохион байгуулах хүсэлт (UC-05).
 class AuctionRequest {
   final String id;
@@ -497,6 +647,15 @@ class AuctionRequest {
   final DateTime createdAt;
   final DateTime? updatedAt;
 
+  /// Нөхцөлийг зөвшөөрөх эцсийн хугацаа (awaiting_confirmation үед).
+  final DateTime? confirmDeadline;
+
+  /// Эзний засвар хүссэн / татгалзсан тэмдэглэл.
+  final String? ownerNote;
+
+  /// Хүсэлтээс үүссэн дуудлага (байхгүй бол null).
+  final OwnerAuction? auction;
+
   AuctionRequest({
     required this.id,
     required this.title,
@@ -509,6 +668,9 @@ class AuctionRequest {
     this.adminNote,
     required this.createdAt,
     this.updatedAt,
+    this.confirmDeadline,
+    this.ownerNote,
+    this.auction,
   });
 
   /// Төлөв → монгол шошго.
@@ -520,6 +682,9 @@ class AuctionRequest {
     'approved': 'Зөвшөөрөгдсөн',
     'rejected': 'Татгалзсан',
     'cancelled': 'Цуцлагдсан',
+    'awaiting_confirmation': 'Нөхцөл хүлээж байна',
+    'confirmed': 'Зөвшөөрсөн',
+    'declined': 'Та татгалзсан',
   };
 
   static String statusLabel(String s) => statusLabels[s] ?? s;
@@ -530,6 +695,9 @@ class AuctionRequest {
 
   /// Хэрэглэгч засаж болох төлвүүд (backend: draft, info_requested).
   bool get canEdit => status == 'draft' || status == 'info_requested';
+
+  /// Эзэн нөхцөлийг шийдэх ёстой эсэх.
+  bool get awaitingTerms => status == 'awaiting_confirmation';
 
   factory AuctionRequest.fromJson(Map<String, dynamic> j) => AuctionRequest(
         id: j['id'] as String,
@@ -545,5 +713,11 @@ class AuctionRequest {
         updatedAt: j['updatedAt'] == null
             ? null
             : DateTime.parse(j['updatedAt'] as String),
+        confirmDeadline: _date(j['confirmDeadline']),
+        ownerNote: j['ownerNote'] as String?,
+        auction: j['auction'] is Map
+            ? OwnerAuction.fromJson(
+                Map<String, dynamic>.from(j['auction'] as Map))
+            : null,
       );
 }
