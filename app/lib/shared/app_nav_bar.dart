@@ -1,11 +1,12 @@
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
 import '../core/theme/app_theme.dart';
+import 'liquid_glass.dart';
 import 'widgets.dart';
 
 class NavDestination {
@@ -28,50 +29,9 @@ abstract class NavMetrics {
       barHeight + bottomGap + 16 + MediaQuery.paddingOf(context).bottom;
 }
 
-/// Saturation-ыг [s] дахин нэмэгдүүлэх өнгөний матриц — шилэн материалын ард
-/// байгаа агуулга бүдгэрэхгүй, харин "амьд" өнгөтэй хэвээр харагдана.
-ColorFilter _saturation(double s) => ColorFilter.matrix(<double>[
-      0.213 + 0.787 * s, 0.715 - 0.715 * s, 0.072 - 0.072 * s, 0, 0, //
-      0.213 - 0.213 * s, 0.715 + 0.285 * s, 0.072 - 0.072 * s, 0, 0, //
-      0.213 - 0.213 * s, 0.715 - 0.715 * s, 0.072 + 0.928 * s, 0, 0, //
-      0, 0, 0, 1, 0,
-    ]);
-
-/// Шилэн материалын хүрээ — зүүн дээд тал тод, баруун доод тал бараг үл
-/// харагдах 1px gradient (specular rim).
-class _RimPainter extends CustomPainter {
-  const _RimPainter({required this.radius, required this.dark});
-
-  final double radius;
-  final bool dark;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = (Offset.zero & size).deflate(0.5);
-    final rrect = RRect.fromRectAndRadius(rect, Radius.circular(radius));
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1
-      ..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          Colors.white.withValues(alpha: dark ? 0.35 : 0.80),
-          Colors.white.withValues(alpha: dark ? 0.04 : 0.10),
-          Colors.white.withValues(alpha: dark ? 0.10 : 0.25),
-        ],
-        stops: const [0, 0.6, 1],
-      ).createShader(rect);
-    canvas.drawRRect(rrect, paint);
-  }
-
-  @override
-  bool shouldRepaint(_RimPainter old) =>
-      old.radius != radius || old.dark != dark;
-}
-
-/// iOS 26 "Liquid Glass" материал — бага blur (sigma 5) + saturation 1.7,
-/// тунгалаг дүүргэлт, specular хүрээ, дээд ирмэгийн highlight, зөөлөн сүүдэр.
+/// iOS 26 "Liquid Glass" материал — blur (sigma 24) + saturation 1.7, маш
+/// тунгалаг дүүргэлт, specular хүрээ, дээд 40%-ийн дотоод highlight, зөөлөн
+/// сүүдэр. Зөвхөн хөвөгч chrome-д хэрэглэнэ (DESIGN.md "Liquid Glass Rule").
 class _Glass extends StatelessWidget {
   const _Glass({required this.radius, required this.child});
 
@@ -83,26 +43,22 @@ class _Glass extends StatelessWidget {
     final dark = AppColors.isDark;
     final fill = dark
         ? AppColors.surface.withValues(alpha: 0.42)
-        : Colors.white.withValues(alpha: 0.34);
-    final highlight = Colors.white.withValues(alpha: dark ? 0.30 : 0.70);
+        : Colors.white.withValues(alpha: 0.55);
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(radius),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: dark ? 0.30 : 0.10),
-            blurRadius: 20,
-            offset: const Offset(0, 6),
+            color: Colors.black.withValues(alpha: dark ? 0.35 : 0.12),
+            blurRadius: 30,
+            offset: const Offset(0, 12),
           ),
         ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(radius),
         child: BackdropFilter(
-          filter: ImageFilter.compose(
-            outer: _saturation(1.7),
-            inner: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-          ),
+          filter: liquidGlassFilter(),
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: fill,
@@ -110,30 +66,13 @@ class _Glass extends StatelessWidget {
             ),
             child: Stack(
               children: [
+                const Positioned.fill(child: GlassTopHighlight()),
                 child,
-                // Дээд ирмэгийн дотоод гэрэл
-                Positioned(
-                  top: 1,
-                  left: radius * 0.6,
-                  right: radius * 0.6,
-                  height: 1,
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(colors: [
-                          highlight.withValues(alpha: 0),
-                          highlight,
-                          highlight.withValues(alpha: 0),
-                        ]),
-                      ),
-                    ),
-                  ),
-                ),
                 // Specular хүрээ
                 Positioned.fill(
                   child: IgnorePointer(
                     child: CustomPaint(
-                        painter: _RimPainter(radius: radius, dark: dark)),
+                        painter: GlassRimPainter(radius: radius, dark: dark)),
                   ),
                 ),
               ],
@@ -148,6 +87,9 @@ class _Glass extends StatelessWidget {
 /// Шилэн капсул доторх таб мөр: идэвхтэй таб дотор цайвар шилэн pill пүршин
 /// (spring) хөдөлгөөнээр гулсана. [horizontal] үед icon+шошго нэг мөрөнд
 /// (өргөн дэлгэцийн дээд нав), үгүй бол icon дээр, шошго доор (доод нав).
+///
+/// Удаан дарж барьвал pill "өргөгдөж" (scale 1.12, гэрэлтэж), хуруугаар
+/// чирэхэд дагаж, суллахад доорх таб сонгогдоно (iOS 26 Liquid Glass).
 class _GlassTabs extends StatefulWidget {
   const _GlassTabs({
     required this.destinations,
@@ -167,93 +109,208 @@ class _GlassTabs extends StatefulWidget {
   State<_GlassTabs> createState() => _GlassTabsState();
 }
 
-class _GlassTabsState extends State<_GlassTabs>
-    with SingleTickerProviderStateMixin {
+class _GlassTabsState extends State<_GlassTabs> with TickerProviderStateMixin {
   static const _spring =
       SpringDescription(mass: 1, stiffness: 320, damping: 26);
   static const _inset = 6.0;
+  static const _holdDelay = Duration(milliseconds: 150);
 
   late final AnimationController _pos = AnimationController.unbounded(
       vsync: this, value: widget.currentIndex.toDouble());
 
+  /// 0 = амарт, 1 = өргөгдсөн (дарж барьсан).
+  late final AnimationController _lift =
+      AnimationController.unbounded(vsync: this, value: 0);
+
+  bool _dragging = false;
+  int _hover = 0;
+  double _w = 1;
+
   @override
   void didUpdateWidget(covariant _GlassTabs old) {
     super.didUpdateWidget(old);
-    if (old.currentIndex != widget.currentIndex) {
-      if (reducedMotion(context)) {
-        _pos.value = widget.currentIndex.toDouble();
-      } else {
-        _pos.animateWith(SpringSimulation(
-          _spring,
-          _pos.value,
-          widget.currentIndex.toDouble(),
-          _pos.velocity,
-        ));
-      }
+    if (old.currentIndex != widget.currentIndex && !_dragging) {
+      _moveTo(widget.currentIndex.toDouble());
     }
   }
 
   @override
   void dispose() {
     _pos.dispose();
+    _lift.dispose();
     super.dispose();
+  }
+
+  void _moveTo(double target) {
+    if (reducedMotion(context)) {
+      _pos.stop();
+      _pos.value = target;
+    } else {
+      _pos.animateWith(
+          SpringSimulation(_spring, _pos.value, target, _pos.velocity));
+    }
+  }
+
+  void _setLift(double target) {
+    if (reducedMotion(context)) {
+      _lift.stop();
+      _lift.value = 0;
+      return;
+    }
+    _lift.animateWith(
+        SpringSimulation(_spring, _lift.value, target, _lift.velocity));
+  }
+
+  double _posFor(double dx) => ((dx - _inset) / _w - 0.5)
+      .clamp(0.0, (widget.destinations.length - 1).toDouble());
+
+  void _onHoldStart(LongPressStartDetails d) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _dragging = true;
+      _hover = _pos.value.round();
+    });
+    _setLift(1);
+    _follow(d.localPosition.dx);
+  }
+
+  void _follow(double dx) {
+    final p = _posFor(dx);
+    _pos.stop();
+    _pos.value = p;
+    final idx = p.round();
+    if (idx != _hover) {
+      HapticFeedback.selectionClick();
+      setState(() => _hover = idx);
+    }
+  }
+
+  void _onHoldEnd() {
+    if (!_dragging) return;
+    final idx = _pos.value.round();
+    setState(() => _dragging = false);
+    _setLift(0);
+    _moveTo(idx.toDouble());
+    if (idx != widget.currentIndex) widget.onSelected(idx);
   }
 
   @override
   Widget build(BuildContext context) {
     final count = widget.destinations.length;
     final dark = AppColors.isDark;
-    final pillFill = dark
-        ? Colors.white.withValues(alpha: 0.14)
-        : Colors.white.withValues(alpha: 0.55);
-    final pillRim = Colors.white.withValues(alpha: dark ? 0.16 : 0.45);
-    return SizedBox(
-      height: widget.horizontal ? 52 : NavMetrics.barHeight,
-      width: widget.horizontal ? count * 172.0 + _inset * 2 : null,
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final w = (box.maxWidth - _inset * 2) / count;
-          return Padding(
-            padding: const EdgeInsets.all(_inset),
-            child: Stack(
+    final still = reducedMotion(context);
+    final visualIndex = _dragging ? _hover : widget.currentIndex;
+    final pillRadius = widget.radius - _inset;
+    return RawGestureDetector(
+      behavior: HitTestBehavior.translucent,
+      gestures: {
+        LongPressGestureRecognizer:
+            GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+          () => LongPressGestureRecognizer(duration: _holdDelay),
+          (r) {
+            r.onLongPressStart = _onHoldStart;
+            r.onLongPressMoveUpdate = (d) => _follow(d.localPosition.dx);
+            r.onLongPressEnd = (_) => _onHoldEnd();
+            r.onLongPressCancel = _onHoldEnd;
+          },
+        ),
+      },
+      child: SizedBox(
+        height: widget.horizontal ? 52 : NavMetrics.barHeight,
+        width: widget.horizontal ? count * 172.0 + _inset * 2 : null,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final w = (box.maxWidth - _inset * 2) / count;
+            _w = w;
+            return Stack(
               children: [
-                AnimatedBuilder(
-                  animation: _pos,
-                  builder: (context, _) => Positioned(
-                    left: _pos.value * w,
-                    top: 0,
-                    bottom: 0,
-                    width: w,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: pillFill,
-                        borderRadius:
-                            BorderRadius.circular(widget.radius - _inset),
-                        border: Border.all(color: pillRim, width: 0.5),
+                // Барьж байхад капсулын дүүргэлт бага зэрэг гэрэлтэнэ (+8%).
+                if (!still)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: AnimatedBuilder(
+                        animation: _lift,
+                        builder: (context, _) => ColoredBox(
+                          color: Colors.white.withValues(
+                              alpha: 0.08 * _lift.value.clamp(0.0, 1.0)),
+                        ),
                       ),
                     ),
                   ),
-                ),
-                Row(
-                  children: [
-                    for (var i = 0; i < count; i++)
-                      Expanded(
-                        child: _NavItem(
-                          destination: widget.destinations[i],
-                          selected: i == widget.currentIndex,
-                          horizontal: widget.horizontal,
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            widget.onSelected(i);
-                          },
-                        ),
+                Padding(
+                  padding: const EdgeInsets.all(_inset),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      AnimatedBuilder(
+                        animation: Listenable.merge([_pos, _lift]),
+                        builder: (context, _) {
+                          final l = still ? 0.0 : _lift.value;
+                          final lc = l.clamp(0.0, 1.0);
+                          final fillAlpha = dark
+                              ? 0.10 + (0.19 - 0.10) * lc
+                              : 0.06 + (0.12 - 0.06) * lc;
+                          final base = dark ? AppColors.ink : Colors.black;
+                          return Positioned(
+                            left: _pos.value * w,
+                            top: 0,
+                            bottom: 0,
+                            width: w,
+                            child: Transform.scale(
+                              scale: 1 + 0.12 * l,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: base.withValues(alpha: fillAlpha),
+                                  borderRadius:
+                                      BorderRadius.circular(pillRadius),
+                                  boxShadow: lc > 0
+                                      ? [
+                                          BoxShadow(
+                                            color: Colors.white
+                                                .withValues(alpha: 0.10 * lc),
+                                            blurRadius: 18,
+                                          ),
+                                        ]
+                                      : null,
+                                ),
+                                child: CustomPaint(
+                                  painter: GlassRimPainter(
+                                    radius: pillRadius,
+                                    dark: dark,
+                                    strength: 0.7 + 0.6 * lc,
+                                    width: 0.75,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
                       ),
-                  ],
+                      Row(
+                        children: [
+                          for (var i = 0; i < count; i++)
+                            Expanded(
+                              child: _NavItem(
+                                destination: widget.destinations[i],
+                                selected: i == widget.currentIndex,
+                                highlighted: i == visualIndex,
+                                lifted: _dragging && !still && i == _hover,
+                                horizontal: widget.horizontal,
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  widget.onSelected(i);
+                                },
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ],
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
@@ -419,12 +476,22 @@ class _NavItem extends StatelessWidget {
   const _NavItem({
     required this.destination,
     required this.selected,
+    required this.highlighted,
+    required this.lifted,
     required this.horizontal,
     required this.onTap,
   });
 
   final NavDestination destination;
+
+  /// Семантик (жинхэнэ сонгогдсон таб).
   final bool selected;
+
+  /// Харагдах accent өнгө — чирж байхад pill-ийн доорх таб.
+  final bool highlighted;
+
+  /// Pill өргөгдсөн үед icon 1.1 болж томорно.
+  final bool lifted;
   final bool horizontal;
   final VoidCallback onTap;
 
@@ -432,12 +499,17 @@ class _NavItem extends StatelessWidget {
   Widget build(BuildContext context) {
     // Идэвхгүй = үндсэн текстийн ~85%, идэвхтэй = accent.
     final color =
-        selected ? AppColors.accent : AppColors.ink.withValues(alpha: 0.85);
-    final icon = TweenAnimationBuilder<Color?>(
-      tween: ColorTween(end: color),
+        highlighted ? AppColors.accent : AppColors.ink.withValues(alpha: 0.85);
+    final icon = AnimatedScale(
+      scale: lifted ? 1.1 : 1,
       duration: AppMotion.fast,
-      builder: (context, c, _) =>
-          Icon(destination.icon, size: horizontal ? 20 : 24, color: c),
+      curve: Curves.easeOutBack,
+      child: TweenAnimationBuilder<Color?>(
+        tween: ColorTween(end: color),
+        duration: AppMotion.fast,
+        builder: (context, c, _) =>
+            Icon(destination.icon, size: horizontal ? 20 : 24, color: c),
+      ),
     );
     final label = AnimatedDefaultTextStyle(
       duration: AppMotion.fast,

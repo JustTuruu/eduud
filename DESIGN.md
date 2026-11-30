@@ -153,7 +153,7 @@ Density is low on the hero and medium on shelves and forms. The auction data (pr
 - Manrope throughout; money and counts are weight 800 with tabular figures.
 - Large rounded square artwork (20-28px corners) with deep soft shadows.
 - 1px hairlines (ink-tinted, about 12%) for borders and dividers.
-- Floating glass capsule nav (blur 30) as the only frosted chrome.
+- Floating Liquid Glass capsule nav (blur 24 + saturation 1.7) as the primary frosted chrome.
 
 ## Colors
 
@@ -228,17 +228,24 @@ Content keeps bottom padding equal to the nav height plus gaps (`NavMetrics.bott
 
 ## Elevation & Depth
 
-Depth has three sources: the ambient colour field behind everything, soft long drop shadows under artwork and cards, and one frosted glass layer for navigation. Shadows are always blurred and offset downward. They are never hard-edged or offset sideways.
+Depth has three sources: the ambient colour field behind everything, soft long drop shadows under artwork and cards, and one frosted Liquid Glass layer for floating chrome. Shadows are always blurred and offset downward. They are never hard-edged or offset sideways.
 
 ### Shadow Vocabulary
 - **Artwork drop** (black 50%, blur 40, y 22): under the live hero artwork.
 - **Card drop** (black 40%, blur 24): GlowCard surfaces.
-- **Glass float** (black 45%, blur 32, y 14): under the nav capsule.
+- **Glass float** (black 35% dark / 12% light, blur 30, y 12): under the nav capsule.
 - **Accent halo** (jade accent 38%, blur 26, y 10): under the bid button only; on primary CTA 30% at rest, 55% when pressed.
 - **Urgency glow** (jade accent, blur 6-14, pulsing): on the timer fill in the final seconds.
 
 ### Named Rules
-**The Glass Is For Floating Rule.** Backdrop blur (sigma 30) belongs to floating chrome (the nav capsule) and to chips laid over artwork. Content surfaces are jade-tinted, not frosted.
+**The Liquid Glass Rule.** Glass belongs only to floating chrome: the nav capsule, the collapsed nav bubble, AppIconButton circles (same material, rim and highlight via `shared/liquid_glass.dart`), and chips laid over artwork. Content surfaces are jade-tinted, never frosted. The material is iOS 26 style:
+- **Backdrop:** blur sigma ~24 composed with a saturation boost of 1.7, so scrolled content shows through blurred and vivid. Where `ImageFilter.compose` is unavailable (some web renderers) it falls back to blur only.
+- **Translucency:** fill is surface at 42% in dark, white at 55% in light. Much more transparent than a card, never opaque.
+- **Specular rim:** a 0.75px vertical-gradient stroke, brightest on the top edge (white 22% dark / 90% light) fading to 6% at the bottom.
+- **Inner highlight:** white 8% fading to 0% over the top 40%.
+- **Shadow:** soft, offset down (black 35% dark / 12% light, blur 30, y 12).
+- **Active pill:** a lighter glass pill (ink 10% dark / black 6% light fill, its own rim). It is glass, never jade-tinted; the icon and label carry the accent.
+- **Lifted-pill press:** press and hold (150ms) anywhere on the bar and the pill lifts: scale 1.12 on a spring (stiffness 320, damping 26), fill up to ~19% (12% light), stronger rim, white 10% blur-18 glow, icon scale 1.1, whole capsule fill +8% white. Dragging moves the pill with the finger, clamped to the bar and snapping between tabs with a selection haptic on each change. Release selects the tab under the pill and springs it back to rest. A quick tap still switches immediately. With reduced motion there is no scale, glow or spring: moves are instant and tap and drag still work.
 
 **The Accent Halo Rule.** A coloured glow is reserved for the jade accent action and urgent progress. Ordinary surfaces get neutral black shadows.
 
@@ -258,7 +265,7 @@ Generous, soft rounding that scales with importance. Chips and snackbars use 14p
 - **Token chip:** surface-high at 70%, pill, jade accent diamond icon, 14px/800 tabular count. It sits top-right on Home and at the right of the wide top nav.
 - **Status pill:** status hue at 14% fill, 12px/800 text in the full hue, pill shape.
 - **Choice chips** (request category): surface tiles at control radius.
-- **Glass chip:** white 7% fill, white 12% border, blurred, used over artwork.
+- **Glass chip:** white 7% fill, white 12% border, blurred, used over artwork (Liquid Glass Rule).
 
 ### Cards / Containers
 - **Corner Style:** 20px for request cards and tiles, 24px for GlowCard.
@@ -273,8 +280,8 @@ Generous, soft rounding that scales with importance. Chips and snackbars use 14p
 - **Error:** 1.4px danger border (1.8px when focused). The message is drawn by the field with an icon and text, never by colour alone.
 
 ### Navigation
-- **Bottom (narrow):** a floating glass capsule, max 420px, 64px high, 30px radius, 16px above the safe area, three labelled tabs (Нүүр, Хүсэлт, Профайл). A jade accent pill (16% fill, 28% border, 24px radius) slides to the active tab on a spring (stiffness 320, damping 26). The active icon bounces once (scale 1 to 1.22 to 1) and turns jade accent, and its label goes to 800 weight.
-- **Top (≥900px):** the same glass capsule holding the wordmark, pill tabs (icon 17px plus 13.5px label) and the token chip on the right.
+- **Bottom (narrow):** a floating Liquid Glass capsule, max 480px, 64px high, 32px radius, 8px above the safe area, three labelled tabs (Нүүр, Хүсэлт, Профайл). The active tab sits in a lighter glass pill (ink 10% fill with its own specular rim, 26px radius) that slides on a spring (stiffness 320, damping 26); the active icon and label are jade accent and inactive ones are ink at 85%. Press and hold lifts the pill and lets it be dragged between tabs (see The Liquid Glass Rule). On scroll the bar collapses into a small glass bubble with the active icon at bottom-left, same material.
+- **Top (≥900px):** the same Liquid Glass capsule (horizontal tabs, same pill and press interaction) beside the wordmark, with the token chip on the right.
 - **Tab change:** content slides 22px in the direction of travel and fades from 25% (320ms, easeOutQuint). Branch state is preserved.
 
 ### Now Playing hero (signature)

@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../core/theme/app_theme.dart';
+import 'liquid_glass.dart';
 
 final _mnt = NumberFormat('#,###', 'en');
 
@@ -1122,19 +1123,31 @@ class AppIconButton extends StatelessWidget {
       ),
       child: ClipOval(
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+          filter: liquidGlassFilter(),
           child: Container(
             width: _diameter,
             height: _diameter,
-            alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: dark
-                  ? AppColors.ink.withValues(alpha: 0.12)
-                  : Colors.white.withValues(alpha: 0.70),
-              border: Border.all(color: AppColors.borderHi, width: 0.5),
+                  ? AppColors.surface.withValues(alpha: 0.42)
+                  : Colors.white.withValues(alpha: 0.55),
             ),
-            child: Icon(icon, size: size, color: c, weight: 500),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                const Positioned.fill(child: GlassTopHighlight()),
+                Icon(icon, size: size, color: c, weight: 500),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: CustomPaint(
+                      painter:
+                          GlassRimPainter(radius: _diameter / 2, dark: dark),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
