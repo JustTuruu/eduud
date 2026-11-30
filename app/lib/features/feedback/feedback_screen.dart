@@ -485,6 +485,7 @@ class _ThanksDialog extends StatelessWidget {
           ),
           const SizedBox(height: 22),
           PrimaryButton(
+            alignment: Alignment.center,
             label: 'За',
             onPressed: () => Navigator.pop(context),
           ),

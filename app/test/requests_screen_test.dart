@@ -23,7 +23,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(tester.takeException(), isNull);
-      expect(find.text('Шинэ хүсэлт илгээх'), findsOneWidget);
+      expect(find.text('Шинэ хүсэлт'), findsOneWidget);
       expect(find.text('Хүсэлт илгээх'), findsOneWidget);
       expect(find.textContaining('Олголт'), findsOneWidget);
     });
@@ -35,7 +35,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(_app([]));
       await tester.pump(const Duration(seconds: 1));
-      await tester.tap(find.text('Шинэ хүсэлт илгээх'));
+      await tester.tap(find.text('Шинэ хүсэлт'));
       await tester.pumpAndSettle();
       expect(find.text('Шинэ хүсэлт'), findsOneWidget);
       expect(find.byTooltip('Болих'), findsOneWidget);

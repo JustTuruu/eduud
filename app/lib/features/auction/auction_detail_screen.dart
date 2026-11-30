@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:ui' show FontFeature, ImageFilter;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -570,8 +569,7 @@ class _GalleryState extends State<_Gallery> {
   @override
   Widget build(BuildContext context) {
     final images = widget.images;
-    final showArrows =
-        images.length > 1 && (kIsWeb || Breakpoints.isWide(context));
+    final showArrows = images.length > 1;
     final placeholder = ArtPlaceholder(seed: widget.auctionId, iconSize: 64);
     return Column(
       children: [
@@ -1279,6 +1277,7 @@ class BidControl extends StatelessWidget {
         onPressed: guest ? onLogin : onTopUp,
         radius: bidControlRadius,
         minHeight: 52,
+        capWide: false,
       );
     }
 

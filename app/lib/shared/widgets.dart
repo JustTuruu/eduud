@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../core/theme/app_theme.dart';
 import 'liquid_glass.dart';
+import 'responsive.dart';
 
 final _mnt = NumberFormat('#,###', 'en');
 
@@ -331,7 +332,14 @@ class PrimaryButton extends StatefulWidget {
     this.foreground,
     this.radius,
     this.minHeight = 50,
+    this.capWide = true,
+    this.alignment = Alignment.centerLeft,
   });
+
+  /// Өргөн дэлгэц (≥ wide) дээр товч 360px-ээс сунахгүй, өндөр 48 болно
+  /// (≤480 карт/sheet дотор бүтэн өргөн хэвээр). Бүтэн өргөн хэрэгтэй бол false.
+  final bool capWide;
+  final Alignment alignment;
 
   /// Булангийн радиус (default [AppRadius.control]).
   final double? radius;
@@ -373,7 +381,9 @@ class _PrimaryButtonState extends State<PrimaryButton>
   Widget build(BuildContext context) {
     final enabled = widget.onPressed != null && !widget.loading;
     final fg = widget.foreground ?? AppColors.ctaInk;
-    return Semantics(
+    final wide = Breakpoints.isWide(context);
+    final minH = wide && widget.minHeight > 48 ? 48.0 : widget.minHeight;
+    final button = Semantics(
       button: true,
       enabled: enabled,
       label: widget.label,
@@ -393,7 +403,7 @@ class _PrimaryButtonState extends State<PrimaryButton>
           child: AnimatedContainer(
             duration: AppMotion.base,
             curve: AppMotion.enter,
-            constraints: BoxConstraints(minHeight: widget.minHeight),
+            constraints: BoxConstraints(minHeight: minH),
             decoration: BoxDecoration(
               // gradient өгсөн бол (жиш. danger) эхний өнгийг хавтгайгаар авна.
               color: enabled
@@ -475,6 +485,9 @@ class _PrimaryButtonState extends State<PrimaryButton>
         ),
       ),
     );
+    return widget.capWide
+        ? WideCap(alignment: widget.alignment, child: button)
+        : button;
   }
 }
 

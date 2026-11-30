@@ -248,6 +248,7 @@ class _PaymentInvoiceSheetState extends ConsumerState<PaymentInvoiceSheet> {
           _step(2, 'QR кодыг уншуулж, төлбөрөө баталгаажуулна.'),
           const SizedBox(height: 22),
           PrimaryButton(
+            alignment: Alignment.center,
             label: _checking ? 'Шалгаж байна…' : 'Төлсөн, шалгах',
             loading: _checking,
             onPressed: (_checking || _cooldown) ? null : _check,

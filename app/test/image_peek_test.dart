@@ -110,6 +110,9 @@ void main() {
   });
 
   testWidgets('«Дараах» / «Өмнөх» товч, ←/→ ба Esc', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.dark,
       home: Builder(
@@ -139,5 +142,15 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byType(InteractiveViewer), findsNothing);
+  });
+
+  testWidgets('Утасны нарийн дэлгэц + мышьгүй: сум нуугдана', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(host(const ['a', 'b'], 0));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Дараах'), findsNothing);
   });
 }

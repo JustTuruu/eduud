@@ -181,13 +181,12 @@ class BidItem {
   factory BidItem.fromJson(Map<String, dynamic> j) {
     final createdAt = DateTime.parse(j['createdAt'] as String);
     return BidItem(
-        id: j['id'] as String,
-        price: j['price'] as int,
-        createdAt: createdAt,
-        receivedAt:
-            DateTime.tryParse('${j['receivedAt'] ?? ''}') ?? createdAt,
-        user: Bidder.fromJson(j['user'] as Map<String, dynamic>),
-      );
+      id: j['id'] as String,
+      price: j['price'] as int,
+      createdAt: createdAt,
+      receivedAt: DateTime.tryParse('${j['receivedAt'] ?? ''}') ?? createdAt,
+      user: Bidder.fromJson(j['user'] as Map<String, dynamic>),
+    );
   }
 }
 

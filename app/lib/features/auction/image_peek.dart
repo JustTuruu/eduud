@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../shared/responsive.dart';
 import '../../shared/widgets.dart';
 
 /// Зургийг "Peek" маягаар томруулна: бүтэн дэлгэц биш, арын хуудас бүдэг
@@ -38,8 +39,7 @@ Future<void> showImagePeek(BuildContext context,
   );
 }
 
-/// PageView дээр давхарлах «<» «>» шилэн товчууд (мышээр шудрах боломжгүй
-/// web-д). Эхний зураг дээр «<», сүүлийн дээр «>» уусаж алга болно.
+/// PageView дээр давхарлах «<» «>» шилэн товчууд (мышь/өргөн дэлгэц дээр л). Эхний зураг дээр «<», сүүлийн дээр «>» уусаж алга болно.
 class PagerArrows extends StatelessWidget {
   const PagerArrows({
     super.key,
@@ -89,24 +89,29 @@ class PagerArrows extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Positioned.fill(
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: inset - 2),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            _btn(context,
-                visible: index > 0,
-                icon: LucideIcons.chevronLeft,
-                tooltip: 'Өмнөх',
-                target: index - 1),
-            _btn(context,
-                visible: index < count - 1,
-                icon: LucideIcons.chevronRight,
-                tooltip: 'Дараах',
-                target: index + 1),
-          ],
-        ),
-      ),
+      child: MouseAwareBuilder(builder: (context, mouse) {
+        final show = shouldShowPagerArrows(
+            width: MediaQuery.sizeOf(context).width, mouse: mouse);
+        if (!show) return const SizedBox.shrink();
+        return Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset - 2),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              _btn(context,
+                  visible: index > 0,
+                  icon: LucideIcons.chevronLeft,
+                  tooltip: 'Өмнөх',
+                  target: index - 1),
+              _btn(context,
+                  visible: index < count - 1,
+                  icon: LucideIcons.chevronRight,
+                  tooltip: 'Дараах',
+                  target: index + 1),
+            ],
+          ),
+        );
+      }),
     );
   }
 }

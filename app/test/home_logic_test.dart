@@ -161,9 +161,11 @@ void main() {
         false);
   });
 
-  test('formatBidTime: өнөөдөр HH:mm:ss.SSS, бусад өдөр MM.dd HH:mm:ss.SSS', () {
+  test('formatBidTime: өнөөдөр HH:mm:ss.SSS, бусад өдөр MM.dd HH:mm:ss.SSS',
+      () {
     final now = DateTime(2026, 11, 18, 15, 0, 0);
-    expect(formatBidTime(DateTime(2026, 11, 18, 9, 5, 7, 26), now), '09:05:07.026');
+    expect(formatBidTime(DateTime(2026, 11, 18, 9, 5, 7, 26), now),
+        '09:05:07.026');
     expect(formatBidTime(DateTime(2026, 11, 17, 23, 59, 1, 226), now),
         '11.17 23:59:01.226');
   });

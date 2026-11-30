@@ -676,34 +676,48 @@ class _EnterButton extends StatelessWidget {
     final fg = AppColors.isDark
         ? AppColors.accent
         : Color.lerp(AppColors.accent, Colors.black, 0.32)!;
+    final wide = Breakpoints.isWide(context);
+    final content = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style:
+                TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: fg),
+          ),
+        ),
+        const SizedBox(width: 4),
+        Icon(LucideIcons.chevronRight, size: 18, color: fg),
+      ],
+    );
+    final decoration = BoxDecoration(
+      color: AppColors.accent.withValues(alpha: AppColors.isDark ? 0.18 : 0.16),
+      borderRadius: BorderRadius.circular(24),
+    );
+    // Өргөн дэлгэц: агуулгынхаа өргөнтэй (200..320), текстийн зүүн ирмэгт.
     return AnimatedPressable(
       onPressed: onPressed,
       scale: 0.98,
-      child: Container(
-        height: 48,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: AppColors.accent
-              .withValues(alpha: AppColors.isDark ? 0.18 : 0.16),
-          borderRadius: BorderRadius.circular(24),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: 16, fontWeight: FontWeight.w600, color: fg),
+      child: wide
+          ? Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                constraints: const BoxConstraints(
+                    minWidth: 200, maxWidth: 320, minHeight: 48, maxHeight: 48),
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                decoration: decoration,
+                child: Center(widthFactor: 1, child: content),
               ),
+            )
+          : Container(
+              height: 48,
+              alignment: Alignment.center,
+              decoration: decoration,
+              child: content,
             ),
-            const SizedBox(width: 4),
-            Icon(LucideIcons.chevronRight, size: 18, color: fg),
-          ],
-        ),
-      ),
     );
   }
 }

@@ -256,7 +256,8 @@ class RequestsScreen extends ConsumerWidget {
   }
 }
 
-/// Шинэ хүсэлт илгээх том карт.
+/// Шинэ хүсэлт — нэг мөр карт (home `_SellCta`-тай нэг хэв): намуухан гадаргуу,
+/// hairline хүрээ, зүүн талд зөөлөн accent дугуй, баруунд шилэн товч.
 class _NewRequestCard extends StatelessWidget {
   const _NewRequestCard({required this.onTap});
 
@@ -266,45 +267,40 @@ class _NewRequestCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Шинэ хүсэлт илгээх',
+      label: 'Шинэ хүсэлт',
       child: AnimatedPressable(
         onPressed: onTap,
         scale: 0.985,
         child: Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
           decoration: BoxDecoration(
-            color: AppColors.accent,
+            color: AppColors.surface,
             borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(color: AppColors.borderHi, width: 0.5),
           ),
           child: Row(children: [
             Container(
-              width: 44,
-              height: 44,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
-                color: AppColors.ctaInk.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(12),
+                shape: BoxShape.circle,
+                color: AppColors.accent.withValues(alpha: 0.14),
               ),
-              child: Icon(LucideIcons.plus, size: 24, color: AppColors.ctaInk),
+              child: Icon(LucideIcons.plus, size: 22, color: AppColors.accent),
             ),
             const SizedBox(width: 14),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Шинэ хүсэлт илгээх',
-                      style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.ctaInk)),
-                  const SizedBox(height: 2),
-                  Text('Бид хянаад хариу өгнө',
-                      style: TextStyle(
-                          fontSize: 13,
-                          color: AppColors.ctaInk.withValues(alpha: 0.8))),
-                ],
-              ),
+              child: Text('Шинэ хүсэлт',
+                  style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.ink)),
             ),
-            Icon(LucideIcons.chevronRight, size: 20, color: AppColors.ctaInk),
+            AppIconButton(
+              icon: LucideIcons.chevronRight,
+              tooltip: 'Шинэ хүсэлт',
+              onPressed: onTap,
+            ),
           ]),
         ),
       ),
@@ -1426,6 +1422,7 @@ class _ActionBar extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 PrimaryButton(
+                  alignment: Alignment.center,
                   label: 'Илгээх',
                   loading: loading,
                   onPressed: loading ? null : onSend,
@@ -1462,6 +1459,7 @@ class _DiscardSheet extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           PrimaryButton(
+            alignment: Alignment.center,
             label: 'Гарах',
             gradient: AppColors.dangerGradient,
             onPressed: () => Navigator.pop(context, true),
@@ -1502,6 +1500,7 @@ class _CancelSheet extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           PrimaryButton(
+            alignment: Alignment.center,
             label: 'Цуцлах',
             gradient: AppColors.dangerGradient,
             onPressed: () => Navigator.pop(context, true),

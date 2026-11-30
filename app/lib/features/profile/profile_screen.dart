@@ -193,6 +193,7 @@ class ProfileScreen extends ConsumerWidget {
                     color: AppColors.ink)),
             const SizedBox(height: 22),
             PrimaryButton(
+              alignment: Alignment.center,
               label: 'Гарах',
               icon: LucideIcons.logOut,
               gradient: AppColors.dangerGradient,

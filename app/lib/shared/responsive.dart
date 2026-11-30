@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 /// Web/desktop болон утасны нэг кодын responsive дүрэм.
 ///
@@ -42,5 +43,73 @@ class PageFrame extends StatelessWidget {
         child: child,
       ),
     );
+  }
+}
+
+/// Зургийн «<» «>» сумыг харуулах эсэх: мышь холбоотой эсвэл өргөн дэлгэц.
+/// Утасны хуруугаар шудрах дэлгэц дээр (web ч гэсэн) нуугдана.
+bool shouldShowPagerArrows({required double width, required bool mouse}) =>
+    mouse || width >= Breakpoints.wide;
+
+/// Мышь холбогдсон эсэхийг дагаж [builder]-ийг дахин зурна.
+class MouseAwareBuilder extends StatefulWidget {
+  const MouseAwareBuilder({super.key, required this.builder});
+
+  final Widget Function(BuildContext context, bool mouse) builder;
+
+  @override
+  State<MouseAwareBuilder> createState() => _MouseAwareBuilderState();
+}
+
+class _MouseAwareBuilderState extends State<MouseAwareBuilder> {
+  late final MouseTracker _tracker = RendererBinding.instance.mouseTracker;
+
+  @override
+  void initState() {
+    super.initState();
+    _tracker.addListener(_changed);
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _tracker.removeListener(_changed);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      widget.builder(context, _tracker.mouseIsConnected);
+}
+
+/// Өргөн дэлгэц дээр товчийг [max] (default 360) өргөнөөс хэтрүүлэхгүй,
+/// зүүн тийш чиглүүлнэ. Утас болон нарийн карт/sheet (≤ 480) дотор юу ч
+/// өөрчлөхгүй (бүтэн өргөн).
+class WideCap extends StatelessWidget {
+  const WideCap({
+    super.key,
+    required this.child,
+    this.max = 360,
+    this.alignment = Alignment.centerLeft,
+  });
+
+  final Widget child;
+  final double max;
+  final Alignment alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!Breakpoints.isWide(context)) return child;
+    return LayoutBuilder(builder: (context, box) {
+      if (!box.hasBoundedWidth || box.maxWidth <= 480) return child;
+      return Align(
+        alignment: alignment,
+        child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: max), child: child),
+      );
+    });
   }
 }
