@@ -85,6 +85,11 @@ public final class AuctionRequestRules {
     return DECIDABLE.contains(currentStatus);
   }
 
+  /** Дуудлага худалдаа үүсгэх боломжтой эсэх: зөвхөн зөвшөөрөгдсөн (approved) хүсэлт. */
+  public static boolean canCreateAuction(String status) {
+    return "approved".equals(status);
+  }
+
   /** Засварлаж илгээхэд шинэ төлөв: submit бол pending, үгүй бол хэвээр. */
   public static String statusAfterEdit(String current, boolean submit) {
     return submit ? "pending" : current;

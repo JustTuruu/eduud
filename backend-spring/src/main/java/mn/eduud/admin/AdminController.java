@@ -16,6 +16,7 @@ import mn.eduud.auctions.PrizeRules;
 import mn.eduud.auctions.AuctionsService;
 import mn.eduud.categories.CategoriesService;
 import mn.eduud.common.ApiException;
+import mn.eduud.requests.AuctionRequestRules;
 import mn.eduud.common.Ids;
 import mn.eduud.common.Rows;
 import mn.eduud.common.auth.AuthAnnotations.CurrentUser;
@@ -35,6 +36,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * Зохион байгуулагчийн (admin) API. Дуудлага худалдааг админ өөрийн санаачилгаар үүсгэхгүй:
+ * зөвхөн зөвшөөрөгдсөн (approved) хүсэлтээс, нэг хүсэлтээс нэг дуудлага үүснэ (UC-05).
+ */
 @Roles("admin")
 @RestController
 @RequestMapping("/admin")
@@ -46,7 +51,7 @@ public class AdminController {
   private static final String ADMIN_AUCTION_SELECT =
       "SELECT a.id, a.title, a.description, a.images, a.start_price, a.increment, a.soft_close_sec, a.extend_sec,"
           + " a.random_close_sec, a.random_close_from, a.hard_close_at, a.starts_at, a.ends_at, a.current_price, a.bid_count, a.last_bidder_id, a.status,"
-          + " a.created_by AS created_by_id, a.created_at, a.updated_at, a.rounds, a.category_id, c.name AS category_name,"
+          + " a.request_id, a.created_by AS created_by_id, a.created_at, a.updated_at, a.rounds, a.category_id, c.name AS category_name,"
           + " CASE WHEN lb.id IS NULL THEN NULL ELSE json_build_object('id', lb.id, 'name', lb.name) END AS last_bidder,"
           + " CASE WHEN o.id IS NULL THEN NULL ELSE json_build_object('id', o.id, 'auctionId', o.auction_id,"
           + "   'winnerId', o.winner_id, 'finalPrice', o.final_price,"
@@ -85,6 +90,8 @@ public class AdminController {
   // ---------- DTOs ----------
 
   public record CreateAuctionDto(
+      /** Дуудлага үүсгэх үндэс болсон зөвшөөрөгдсөн хүсэлтийн id */
+      @NotNull String requestId,
       @NotNull @Size(min = 3, max = 120) String title,
       @NotNull @Size(max = 5000) String description,
       @NotNull @Size(max = 10) List<@org.hibernate.validator.constraints.URL String> images,
@@ -142,6 +149,7 @@ public class AdminController {
     return list;
   }
 
+  /** Зөвхөн approved хүсэлтээс, нэг хүсэлтээс нэг дуудлага draft төлөвтэй үүсгэнэ. */
   @PostMapping("/auctions")
   @ResponseStatus(HttpStatus.CREATED)
   public Map<String, Object> createAuction(@CurrentUser AuthUser user, @Valid @RequestBody CreateAuctionDto dto) {
@@ -167,10 +175,27 @@ public class AdminController {
     final String fRoundsJson = roundsJson;
     tx.executeWithoutResult(
         s -> {
+    String reqStatus =
+        db.sql("SELECT status::text FROM auction_requests WHERE id = ? FOR UPDATE")
+            .param(dto.requestId())
+            .query(String.class)
+            .optional()
+            .orElseThrow(() -> ApiException.notFound("Хүсэлт олдсонгүй"));
+    if (!AuctionRequestRules.canCreateAuction(reqStatus)) {
+      throw ApiException.conflict("Зөвхөн зөвшөөрөгдсөн хүсэлтээс дуудлага худалдаа үүсгэнэ.");
+    }
+    Integer existing =
+        db.sql("SELECT count(*) FROM auctions WHERE request_id = ?")
+            .param(dto.requestId())
+            .query(Integer.class)
+            .single();
+    if (existing > 0) {
+      throw ApiException.conflict("Энэ хүсэлтээс дуудлага худалдаа аль хэдийн үүссэн байна.");
+    }
     db.sql(
             "INSERT INTO auctions (id, title, description, images, start_price, increment, soft_close_sec, extend_sec,"
-                + " random_close_sec, hard_close_at, starts_at, ends_at, current_price, status, created_by, updated_at, rounds, category_id)"
-                + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, now(), CAST(? AS jsonb), ?)")
+                + " random_close_sec, hard_close_at, starts_at, ends_at, current_price, status, created_by, updated_at, rounds, category_id, request_id)"
+                + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, now(), CAST(? AS jsonb), ?, ?)")
         .params(
             id,
             dto.title(),
@@ -187,7 +212,8 @@ public class AdminController {
             dto.startPrice(),
             user.id(),
             fRoundsJson,
-            categoryId)
+            categoryId,
+            dto.requestId())
         .update();
     if (!prizeList.isEmpty()) prizes.replace(id, prizeList);
         });

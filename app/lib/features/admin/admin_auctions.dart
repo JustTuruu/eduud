@@ -20,14 +20,15 @@ const _aucFilters = [
   ('cancelled', 'Цуцлагдсан'),
 ];
 
-/// Дуудлага худалдаа: жагсаалт, шүүлтүүр, үүсгэх/засах, нийтлэх/цуцлах.
+/// Дуудлага худалдаа: жагсаалт, шүүлтүүр, засах, нийтлэх/цуцлах.
+/// Шинэ дуудлагыг энд үүсгэхгүй: зөвшөөрсөн хүсэлтээс (Хүсэлтүүд дэлгэц) үүсгэнэ.
 class AdminAuctionsScreen extends ConsumerWidget {
   const AdminAuctionsScreen({super.key});
 
-  Future<void> _openForm(BuildContext context, WidgetRef ref, [Json? a]) async {
+  Future<void> _openForm(BuildContext context, WidgetRef ref, Json a) async {
     await showAdminPanel<void>(
       context,
-      title: a == null ? 'Шинэ дуудлага' : 'Дуудлага засах',
+      title: 'Дуудлага засах',
       width: 680,
       child: AuctionForm(initial: a),
     );
@@ -68,17 +69,14 @@ class AdminAuctionsScreen extends ConsumerWidget {
     return AdminPage(children: [
       AdminPageHeader(
         title: 'Дуудлага худалдаа',
-        subtitle: 'Сүүлд үүссэн 200 хүртэл дуудлага',
+        subtitle:
+            'Шинэ дуудлагыг зөвшөөрсөн хүсэлтээс үүсгэнэ · сүүлд үүссэн 200 хүртэл',
         actions: [
           AdminSearchField(
             hint: 'Нэрээр хайх',
             onChanged: (v) =>
                 ref.read(_aucQueryProvider.notifier).state = v.trim(),
           ),
-          AdminButton('Шинэ дуудлага',
-              icon: LucideIcons.plus,
-              kind: BtnKind.primary,
-              onPressed: () => _openForm(context, ref)),
         ],
       ),
       Padding(

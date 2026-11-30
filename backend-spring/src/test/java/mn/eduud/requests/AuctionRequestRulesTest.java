@@ -108,4 +108,13 @@ class AuctionRequestRulesTest {
     assertThat(AuctionRequestRules.canDecide("approved")).isFalse();
     assertThat(AuctionRequestRules.canDecide("cancelled")).isFalse();
   }
+
+  @Test
+  void auctionCanBeCreatedOnlyFromApprovedRequest() {
+    assertThat(AuctionRequestRules.canCreateAuction("approved")).isTrue();
+    for (String st : new String[] {"draft", "pending", "reviewing", "info_requested", "rejected", "cancelled"}) {
+      assertThat(AuctionRequestRules.canCreateAuction(st)).as(st).isFalse();
+    }
+    assertThat(AuctionRequestRules.canCreateAuction(null)).isFalse();
+  }
 }

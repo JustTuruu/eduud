@@ -119,9 +119,16 @@ class DateTimeField extends StatelessWidget {
 }
 
 /// Дуудлага үүсгэх/засах форм (самбар дотор). Зөвхөн draft засагдана.
+/// Шинээр үүсгэхэд зөвшөөрөгдсөн хүсэлт ([request]) заавал шаардлагатай:
+/// гарчиг, тайлбар, эхлэх үнэ нь хүсэлтээс бөглөгдөнө.
 class AuctionForm extends ConsumerStatefulWidget {
-  const AuctionForm({super.key, this.initial});
+  const AuctionForm({super.key, this.initial, this.request})
+      : assert(initial != null || request != null,
+            'Шинэ дуудлага зөвхөн хүсэлтээс үүснэ');
   final Json? initial;
+
+  /// Дуудлагын үндэс болох зөвшөөрөгдсөн хүсэлт (зөвхөн үүсгэхэд)
+  final Json? request;
 
   @override
   ConsumerState<AuctionForm> createState() => _AuctionFormState();
@@ -147,6 +154,8 @@ class _AuctionFormState extends ConsumerState<AuctionForm> {
   final List<PrizeDraft> _prizes = [PrizeDraft(2), PrizeDraft(3)];
   bool _busy = false;
   String? _error;
+  // Хүсэлтийн ангиллыг нэрээр нь таарах ангилалтай нэг удаа холбосон эсэх
+  bool _catMatched = false;
 
   bool get _editing => widget.initial != null;
 
@@ -160,7 +169,16 @@ class _AuctionFormState extends ConsumerState<AuctionForm> {
   void initState() {
     super.initState();
     final a = widget.initial;
-    if (a == null) return;
+    if (a == null) {
+      final r = widget.request;
+      if (r != null) {
+        _title.text = jStr(r, 'title');
+        _desc.text = jStr(r, 'description');
+        final p = jInt(r, 'startPrice');
+        if (p > 0) _price.text = '$p';
+      }
+      return;
+    }
     _title.text = jStr(a, 'title');
     _desc.text = jStr(a, 'description');
     _price.text = '${jInt(a, 'startPrice')}';
@@ -355,6 +373,9 @@ class _AuctionFormState extends ConsumerState<AuctionForm> {
   Future<void> _save() async {
     final body = <String, dynamic>{};
     final err = _validate(body);
+    if (err == null && !_editing) {
+      body['requestId'] = jStr(widget.request!, 'id');
+    }
     if (err != null) {
       setState(() => _error = err);
       return;
@@ -390,7 +411,23 @@ class _AuctionFormState extends ConsumerState<AuctionForm> {
   Widget build(BuildContext context) {
     final cats = ref.watch(adminCategoriesProvider).valueOrNull ?? const [];
     final catIds = cats.map((c) => c.id).toSet();
+    // Хүсэлтийн чөлөөт ангиллыг нэрээр таарах ангилалтай холбоно (олдохгүй бол хоосон)
+    if (!_editing && !_catMatched && cats.isNotEmpty) {
+      _catMatched = true;
+      final name = jStr(widget.request!, 'category').trim().toLowerCase();
+      final m = name.isEmpty
+          ? null
+          : cats.where((c) => c.active && c.name.trim().toLowerCase() == name);
+      if (m != null && m.isNotEmpty) _categoryId = m.first.id;
+    }
     return ListView(padding: const EdgeInsets.all(20), children: [
+      if (!_editing)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Text(
+              'Хүсэлт: ${jStr(widget.request!, 'title')} · ${jStr(jMap(widget.request!, 'user'), 'name')}',
+              style: const TextStyle(fontSize: 13, color: AdminColors.muted)),
+        ),
       FieldLabel('Нэр', child: TextField(controller: _title, maxLength: 120)),
       FieldLabel('Тайлбар',
           child: TextField(controller: _desc, maxLines: 4, maxLength: 5000)),
@@ -511,7 +548,8 @@ class _AuctionFormState extends ConsumerState<AuctionForm> {
           ])),
       const SizedBox(height: 12),
       FieldLabel('Санамсаргүй хаалт (минут)',
-          hint: 'Эцсийн хаалтын (hard close) цагаас өмнөх сүүлийн N минутад нууц санамсаргүй агшинд хаагдана. Эцсийн хаалт тохируулаагүй бол үйлчлэхгүй. 0 = унтраах',
+          hint:
+              'Эцсийн хаалтын (hard close) цагаас өмнөх сүүлийн N минутад нууц санамсаргүй агшинд хаагдана. Эцсийн хаалт тохируулаагүй бол үйлчлэхгүй. 0 = унтраах',
           child: TextField(
               controller: _random, keyboardType: TextInputType.number)),
       const Divider(),

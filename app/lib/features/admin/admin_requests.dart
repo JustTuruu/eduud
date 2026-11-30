@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'admin_api.dart';
+import 'admin_auction_form.dart';
 import 'admin_theme.dart';
 import 'admin_widgets.dart';
 
@@ -113,6 +114,19 @@ class _RequestDetailState extends ConsumerState<_RequestDetail> {
     }
   }
 
+  Future<void> _createAuction() async {
+    await showAdminPanel<void>(
+      context,
+      title: 'Шинэ дуудлага',
+      width: 680,
+      child: AuctionForm(request: widget.item),
+    );
+    if (!mounted) return;
+    ref.invalidate(adminRequestsProvider);
+    ref.invalidate(adminAuctionsProvider);
+    Navigator.pop(context);
+  }
+
   Widget _row(String k, String v) => Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -182,6 +196,17 @@ class _RequestDetailState extends ConsumerState<_RequestDetail> {
         ]),
       ] else if (jStr(r, 'adminNote').isNotEmpty)
         _row('Тэмдэглэл', jStr(r, 'adminNote')),
+      if (jStr(r, 'status') == 'approved') ...[
+        const SizedBox(height: 4),
+        if (jStr(r, 'auctionId').isEmpty)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: AdminButton('Дуудлага худалдаа үүсгэх',
+                kind: BtnKind.primary, onPressed: _createAuction),
+          )
+        else
+          _row('Дуудлага', 'Үүсгэсэн'),
+      ],
     ]);
   }
 }

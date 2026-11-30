@@ -149,6 +149,7 @@ public class AuctionRequestsController {
     String sql =
         "SELECT r.id, r.user_id, r.title, r.description, r.category, r.start_price, r.preferred_date,"
             + " r.other_info, r.status::text AS status, r.admin_note, r.created_at, r.updated_at,"
+            + " (SELECT a.id FROM auctions a WHERE a.request_id = r.id) AS auction_id,"
             + " json_build_object('id', u.id, 'name', u.name, 'phone', u.phone) AS user"
             + " FROM auction_requests r JOIN users u ON u.id = r.user_id";
     if (status != null && AuctionRequestRules.ALL_STATUSES.contains(status)) {
