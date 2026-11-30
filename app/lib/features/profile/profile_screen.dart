@@ -33,149 +33,94 @@ class ProfileScreen extends ConsumerWidget {
             .length ??
         0;
 
+    final wide = Breakpoints.isWide(context);
+    final header = _Header(user: user, onEdit: () => _editMenu(context, ref, user));
+    final wallet = _WalletCard(user: user);
+    final groups = _Groups(
+      user: user,
+      due: due,
+      onPassword: () => _changePassword(context, ref),
+      onLogout: () => _logout(context, ref),
+    );
+    final bottom = NavMetrics.bottomInset(context) + 24;
+
+    Widget body;
+    if (wide) {
+      // Өргөн дэлгэц: зүүн багана — хүн + хэтэвч, баруун — жагсаалтууд.
+      body = SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(20, 8, 20, bottom),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 360,
+              child: Column(children: [
+                Reveal(index: 0, child: header),
+                const SizedBox(height: 20),
+                Reveal(index: 1, child: wallet),
+              ]),
+            ),
+            const SizedBox(width: 32),
+            Expanded(child: Reveal(index: 2, child: groups)),
+          ],
+        ),
+      );
+    } else {
+      body = ListView(
+        padding: EdgeInsets.fromLTRB(20, 8, 20, bottom),
+        children: [
+          Reveal(index: 0, child: header),
+          const SizedBox(height: 20),
+          Reveal(index: 1, child: wallet),
+          const SizedBox(height: 28),
+          Reveal(index: 2, child: groups),
+        ],
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.bg,
       body: AppBackground(
         seed: 'profile',
         child: SafeArea(
           bottom: false,
-          child: PageFrame(
-            maxWidth: 720,
-            child: ListView(
-              padding: EdgeInsets.fromLTRB(
-                  16,
-                  8,
-                  16,
-                  Breakpoints.isWide(context)
-                      ? 40
-                      : NavMetrics.bottomInset(context)),
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 4, 4, 16),
-                  child: Text('Профайл',
-                      style: Theme.of(context).textTheme.headlineMedium),
-                ),
-                _Header(
-                  user: user,
-                  onTap: () => _editName(context, ref, user.name),
-                ),
-                const SizedBox(height: 28),
-                GroupSection(dividerInset: 57, children: [
-                  GroupRow(
-                    leading: const IconTile(
-                        icon: LucideIcons.gem, color: _tileGreen),
-                    title: 'Миний эрх',
-                    value: '${user.balance} эрх',
-                    onTap: () => context.push('/wallet'),
-                  ),
-                  GroupRow(
-                    leading: const IconTile(
-                        icon: LucideIcons.trophy, color: _tileOrange),
-                    title: 'Хожсон бараа',
-                    trailing: due > 0 ? _Badge(count: due) : null,
-                    onTap: () => context.push('/orders'),
-                  ),
-                  GroupRow(
-                    leading: const IconTile(
-                        icon: LucideIcons.packagePlus, color: _tileBlue),
-                    title: 'Миний хүсэлтүүд / Дуудлага зохион байгуулах',
-                    onTap: () => context.go('/requests'),
-                  ),
-                ]),
-                const SizedBox(height: 28),
-                GroupSection(title: 'Бүртгэл', dividerInset: 57, children: [
-                  GroupRow(
-                    leading: const IconTile(
-                        icon: LucideIcons.userPen, color: _tileBlue),
-                    title: 'Нэр солих',
-                    onTap: () => _editName(context, ref, user.name),
-                  ),
-                  GroupRow(
-                    leading: const IconTile(
-                        icon: LucideIcons.palette, color: _tileOrange),
-                    title: 'Аватар солих',
-                    onTap: () => _editAvatar(context, ref, user),
-                  ),
-                  GroupRow(
-                    leading: const IconTile(
-                        icon: LucideIcons.keyRound, color: _tileGray),
-                    title: 'Нууц үг солих',
-                    onTap: () => _changePassword(context, ref),
-                  ),
-                ]),
-                const SizedBox(height: 28),
-                if (user.isAdmin) ...[
-                  GroupSection(title: 'Удирдлага', dividerInset: 57, children: [
-                    GroupRow(
-                      leading: const IconTile(
-                          icon: LucideIcons.layoutDashboard, color: _tileBlue),
-                      title: 'Админ хэсэг',
-                      onTap: () => context.push('/admin'),
-                    ),
-                  ]),
-                  const SizedBox(height: 28),
-                ],
-                GroupSection(title: 'Тусламж', dividerInset: 57, children: [
-                  GroupRow(
-                    leading: const IconTile(
-                        icon: LucideIcons.lifeBuoy, color: _tileBlue),
-                    title: 'Тусламж',
-                    onTap: () => context.push('/help'),
-                  ),
-                  GroupRow(
-                    leading: const IconTile(
-                        icon: LucideIcons.messageSquare, color: _tileGreen),
-                    title: 'Санал хүсэлт',
-                    onTap: () => context.push('/feedback'),
-                  ),
-                ]),
-                const SizedBox(height: 28),
-                GroupSection(title: 'Нөхцөл', dividerInset: 57, children: [
-                  GroupRow(
-                    leading: const IconTile(
-                        icon: LucideIcons.fileText, color: _tileGray),
-                    title: 'Үйлчилгээний нөхцөл',
-                    onTap: () => context.push('/content/terms'),
-                  ),
-                  GroupRow(
-                    leading: const IconTile(
-                        icon: LucideIcons.shieldCheck, color: _tileGray),
-                    title: 'Нууцлалын бодлого',
-                    onTap: () => context.push('/content/privacy'),
-                  ),
-                ]),
-                const SizedBox(height: 28),
-                GroupSection(children: [
-                  Semantics(
-                    button: true,
-                    label: 'Гарах',
-                    child: AnimatedPressable(
-                      onPressed: () => _logout(context, ref),
-                      scale: 0.99,
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 48),
-                        alignment: Alignment.center,
-                        color: Colors.transparent,
-                        child: Text('Гарах',
-                            style: TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w400,
-                                color: AppColors.danger)),
-                      ),
-                    ),
-                  ),
-                ]),
-                const SizedBox(height: 20),
-                Center(
-                  child: Text('E-Duud 0.1.0',
-                      style: TextStyle(fontSize: 13, color: AppColors.muted)),
-                ),
-              ],
-            ),
-          ),
+          child: PageFrame(maxWidth: wide ? 1040 : 720, child: body),
         ),
       ),
     );
+  }
+
+  // ---------- Засах цэс ----------
+
+  Future<void> _editMenu(
+      BuildContext context, WidgetRef ref, UserProfile user) async {
+    final choice = await showGlassSheet<String>(
+      context,
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          child: GroupSection(dividerInset: 52, children: [
+            GroupRow(
+              leading: const _RowIcon(LucideIcons.userPen),
+              title: 'Нэр солих',
+              onTap: () => Navigator.pop(ctx, 'name'),
+            ),
+            GroupRow(
+              leading: const _RowIcon(LucideIcons.palette),
+              title: 'Аватар солих',
+              onTap: () => Navigator.pop(ctx, 'avatar'),
+            ),
+          ]),
+        ),
+      ),
+    );
+    if (!context.mounted) return;
+    if (choice == 'name') {
+      await _editName(context, ref, user.name);
+    } else if (choice == 'avatar') {
+      await _editAvatar(context, ref, user);
+    }
   }
 
   // ---------- Нэр ----------
@@ -274,33 +219,277 @@ class ProfileScreen extends ConsumerWidget {
 
 // ---------------------------------------------------------------------------
 
-// Icon tile-ийн өнгө — цагаан дүрстэй хослох тул light палитрын (бараан)
-// өнгөнүүдийг ашиглана. Цэнхэр нь палитрт байхгүй категорийн өнгө.
-const _tileGreen = Color(0xFF087A51);
-const _tileBlue = Color(0xFF007AFF);
-const _tileOrange = Color(0xFF94590A);
-const _tileGray = Color(0xFF5E6E68);
+/// Мөрийн саарал (inkSoft) дүрс — өнгөт tile байхгүй.
+class _RowIcon extends StatelessWidget {
+  const _RowIcon(this.icon);
 
-/// Толгой карт — аватар, нэр, утас; дарвал нэр засна.
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) =>
+      Icon(icon, size: 20, color: AppColors.inkSoft);
+}
+
+/// Толгой — карт биш: том аватар (borderHi цагираг), нэр, утас, засах товч.
 class _Header extends StatelessWidget {
-  const _Header({required this.user, required this.onTap});
+  const _Header({required this.user, required this.onEdit});
 
   final UserProfile user;
-  final VoidCallback onTap;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
-    return GroupSection(children: [
-      GroupRow(
-        minHeight: 84,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        leading:
-            AppAvatar(name: user.name, avatarUrl: user.avatarUrl, size: 60),
-        title: user.name,
-        subtitle: user.isAdmin ? '${user.phone} · Админ' : user.phone,
-        onTap: onTap,
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.borderHi),
+          ),
+          child:
+              AppAvatar(name: user.name, avatarUrl: user.avatarUrl, size: 72),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(user.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      height: 1.15,
+                      color: AppColors.ink)),
+              const SizedBox(height: 4),
+              Text(user.phone,
+                  style: TextStyle(fontSize: 14, color: AppColors.muted)),
+              if (user.isAdmin) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: AppColors.fill,
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
+                    border: Border.all(color: AppColors.borderHi),
+                  ),
+                  child: Text('Админ',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.inkSoft)),
+                ),
+              ],
+            ],
+          ),
+        ),
+        AppIconButton(
+          icon: LucideIcons.pencil,
+          tooltip: 'Засах',
+          onPressed: onEdit,
+        ),
+      ],
+    );
+  }
+}
+
+/// Хэтэвч — нэг гадаргуу: эрхийн үлдэгдэл, кредит, "Эрх авах".
+class _WalletCard extends StatelessWidget {
+  const _WalletCard({required this.user});
+
+  final UserProfile user;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      child: AnimatedPressable(
+        onPressed: () => context.push('/wallet'),
+        scale: 0.99,
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text('${user.balance}',
+                      style: TextStyle(
+                        fontSize: 44,
+                        fontWeight: FontWeight.w800,
+                        height: 1.0,
+                        letterSpacing: -0.8,
+                        color: AppColors.ink,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      )),
+                  const SizedBox(width: 8),
+                  Text('эрх',
+                      style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.inkSoft)),
+                ],
+              ),
+              if (user.bonusTokens > 0) ...[
+                const SizedBox(height: 4),
+                Text('үүнээс ${user.bonusTokens} урамшууллын',
+                    style: TextStyle(fontSize: 13, color: AppColors.muted)),
+              ],
+              const SizedBox(height: 16),
+              Container(height: 1, color: AppColors.border),
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(
+                  child: Text('Худалдан авалтын кредит',
+                      style:
+                          TextStyle(fontSize: 14, color: AppColors.inkSoft)),
+                ),
+                Text(formatMnt(user.creditMnt),
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.ink,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    )),
+              ]),
+              if (user.creditMnt > 0) ...[
+                const SizedBox(height: 4),
+                Text('Дараагийн хожлын төлбөрөөс хасагдана.',
+                    style: TextStyle(fontSize: 13, color: AppColors.muted)),
+              ],
+              const SizedBox(height: 16),
+              PrimaryButton(
+                label: 'Эрх авах',
+                minHeight: 44,
+                onPressed: () => context.push('/wallet'),
+              ),
+            ],
+          ),
+        ),
       ),
-    ]);
+    );
+  }
+}
+
+/// Бүлэглэсэн жагсаалтууд.
+class _Groups extends StatelessWidget {
+  const _Groups({
+    required this.user,
+    required this.due,
+    required this.onPassword,
+    required this.onLogout,
+  });
+
+  final UserProfile user;
+  final int due;
+  final VoidCallback onPassword;
+  final VoidCallback onLogout;
+
+  @override
+  Widget build(BuildContext context) {
+    const gap = SizedBox(height: 28);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GroupSection(dividerInset: 52, children: [
+          GroupRow(
+            leading: const _RowIcon(LucideIcons.trophy),
+            title: 'Хожсон бараа',
+            trailing: due > 0 ? _Badge(count: due) : null,
+            onTap: () => context.push('/orders'),
+          ),
+          GroupRow(
+            leading: const _RowIcon(LucideIcons.packagePlus),
+            title: 'Миний хүсэлтүүд',
+            onTap: () => context.go('/requests'),
+          ),
+        ]),
+        gap,
+        GroupSection(title: 'Бүртгэл', dividerInset: 52, children: [
+          GroupRow(
+            leading: const _RowIcon(LucideIcons.keyRound),
+            title: 'Нууц үг солих',
+            onTap: onPassword,
+          ),
+        ]),
+        gap,
+        if (user.isAdmin) ...[
+          GroupSection(title: 'Удирдлага', dividerInset: 52, children: [
+            GroupRow(
+              leading: const _RowIcon(LucideIcons.layoutDashboard),
+              title: 'Админ хэсэг',
+              onTap: () => context.push('/admin'),
+            ),
+          ]),
+          gap,
+        ],
+        GroupSection(title: 'Тусламж', dividerInset: 52, children: [
+          GroupRow(
+            leading: const _RowIcon(LucideIcons.lifeBuoy),
+            title: 'Тусламж',
+            onTap: () => context.push('/help'),
+          ),
+          GroupRow(
+            leading: const _RowIcon(LucideIcons.messageSquare),
+            title: 'Санал хүсэлт',
+            onTap: () => context.push('/feedback'),
+          ),
+        ]),
+        gap,
+        GroupSection(title: 'Нөхцөл', dividerInset: 52, children: [
+          GroupRow(
+            leading: const _RowIcon(LucideIcons.fileText),
+            title: 'Үйлчилгээний нөхцөл',
+            onTap: () => context.push('/content/terms'),
+          ),
+          GroupRow(
+            leading: const _RowIcon(LucideIcons.shieldCheck),
+            title: 'Нууцлалын бодлого',
+            onTap: () => context.push('/content/privacy'),
+          ),
+        ]),
+        gap,
+        GroupSection(children: [
+          Semantics(
+            button: true,
+            label: 'Гарах',
+            child: AnimatedPressable(
+              onPressed: onLogout,
+              scale: 0.99,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 48),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                alignment: Alignment.centerLeft,
+                color: Colors.transparent,
+                child: Row(children: [
+                  Icon(LucideIcons.logOut, size: 20, color: AppColors.danger),
+                  const SizedBox(width: 12),
+                  Text('Гарах',
+                      style: TextStyle(fontSize: 17, color: AppColors.danger)),
+                ]),
+              ),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 20),
+        Center(
+          child: Text('E-Duud 0.1.0',
+              style: TextStyle(fontSize: 13, color: AppColors.muted)),
+        ),
+      ],
+    );
   }
 }
 

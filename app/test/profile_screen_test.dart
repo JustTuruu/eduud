@@ -21,7 +21,7 @@ class _LoggedIn extends AuthController {
 
 void main() {
   for (final size in const [Size(390, 844), Size(1200, 900)]) {
-    testWidgets('Профайл ${size.width.toInt()}px: tile, жагсаалт, гарах',
+    testWidgets('Профайл ${size.width.toInt()}px: хэтэвч, жагсаалт, гарах',
         (tester) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
@@ -36,9 +36,12 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 2));
       expect(tester.takeException(), isNull);
-      expect(find.text('Миний эрх'), findsOneWidget);
+      expect(find.text('7'), findsOneWidget);
+      expect(find.text('эрх'), findsOneWidget);
+      expect(find.text('Эрх авах'), findsOneWidget);
       expect(find.text('Хожсон бараа'), findsOneWidget);
-      expect(find.text('Нэр солих'), findsOneWidget);
+      expect(find.text('Миний хүсэлтүүд'), findsOneWidget);
+      expect(find.byTooltip('Засах'), findsOneWidget);
       await tester.scrollUntilVisible(find.text('Гарах'), 300);
       expect(find.text('Гарах'), findsOneWidget);
     });

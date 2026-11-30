@@ -26,27 +26,6 @@ PreferredSizeWidget subPageAppBar(
   );
 }
 
-/// iOS Settings маягийн өнгөт дөрвөлжин icon (29px, радиус 7, цагаан дүрс).
-class IconTile extends StatelessWidget {
-  const IconTile({super.key, required this.icon, required this.color});
-
-  final IconData icon;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 29,
-      height: 29,
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(7),
-      ),
-      child: Icon(icon, size: 17, color: Colors.white),
-    );
-  }
-}
-
 /// Бүлэглэсэн жагсаалт — карт (радиус 16), мөр хоорондын 0.5px хуваагч.
 /// [dividerInset] нь хуваагчийн зүүн талын зай (icon-ийн дараа эхэлнэ).
 class GroupSection extends StatelessWidget {
