@@ -35,7 +35,7 @@ void main() {
 
     final h = tester.getSize(find.byType(BidHistory)).height;
     expect(h, lessThanOrEqualTo(BidHistory.maxHeight));
-    expect(find.text('01.02 03:04:05'), findsWidgets); // өнөөдөр биш → MM.dd
+    expect(find.text('01.02 03:04:05.000'), findsWidgets); // өнөөдөр биш → MM.dd
     expect(find.text('Хэрэглэгч 29'), findsNothing);
 
     await tester.drag(find.byType(ListView), const Offset(0, -3000));

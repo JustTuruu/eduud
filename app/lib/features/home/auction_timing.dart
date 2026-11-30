@@ -34,12 +34,12 @@ String formatDateTimeLabel(DateTime t, DateTime now) {
 String formatExactDateTime(DateTime t) =>
     DateFormat('yyyy.MM.dd HH:mm').format(t.toLocal());
 
-/// Саналын илгээсэн яг цаг (local): өнөөдөр "HH:mm:ss", бусад өдөр "MM.dd HH:mm:ss".
+/// Саналын яг цаг (local, миллисекундтэй): өнөөдөр "HH:mm:ss.SSS", бусад өдөр "MM.dd HH:mm:ss.SSS".
 String formatBidTime(DateTime t, DateTime now) {
   final s = t.toLocal();
   final n = now.toLocal();
   final sameDay = s.year == n.year && s.month == n.month && s.day == n.day;
-  return DateFormat(sameDay ? 'HH:mm:ss' : 'MM.dd HH:mm:ss').format(s);
+  return DateFormat(sameDay ? 'HH:mm:ss.SSS' : 'MM.dd HH:mm:ss.SSS').format(s);
 }
 
 /// Эхлэх цагийн шошго: "Өнөөдөр 20:00", "Маргааш 20:00", бусад үед

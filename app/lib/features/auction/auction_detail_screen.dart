@@ -44,6 +44,10 @@ class AuctionDetailController
       if (current == null) return;
       _syncOffset(d);
       final bidder = Bidder.fromJson(d['bidder'] as Map<String, dynamic>);
+      // Сервер цагийг (мс-тэй) ашиглана; байхгүй бол серверийн зөрүүгээр зассан цаг
+      final createdAt = DateTime.tryParse('${d['createdAt'] ?? ''}') ??
+          DateTime.fromMillisecondsSinceEpoch(
+              DateTime.now().millisecondsSinceEpoch + _serverOffsetMs);
       state = AsyncData(current.copyWith(
         currentPrice: d['price'] as int,
         bidCount: (d['bidCount'] ?? current.bidCount + 1) as int,
@@ -51,9 +55,10 @@ class AuctionDetailController
         lastBidder: bidder,
         bids: [
           BidItem(
-            id: 'live-${DateTime.now().microsecondsSinceEpoch}',
+            id: (d['bidId'] as String?) ??
+                'live-${DateTime.now().microsecondsSinceEpoch}',
             price: d['price'] as int,
-            createdAt: DateTime.now(),
+            createdAt: createdAt,
             user: bidder,
           ),
           ...current.bids.take(19),
@@ -1695,6 +1700,9 @@ class _BidRow extends StatelessWidget {
               ),
               Text(
                 formatBidTime(bid.createdAt, DateTime.now()),
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 13,
                   color: AppColors.muted,

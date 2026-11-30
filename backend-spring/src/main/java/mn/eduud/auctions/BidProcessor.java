@@ -6,6 +6,9 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -89,8 +92,30 @@ public class BidProcessor {
       int bidCount,
       int newBalance,
       int newBonus,
-      Map<String, Object> bidder)
+      Map<String, Object> bidder,
+      Instant createdAt)
       implements Outcome {}
+
+  /** Цагийг ISO-8601 UTC, үргэлж 3 оронтой миллисекундтэй болгоно (жишээ: 2026-11-18T10:04:47.226Z). */
+  private static final DateTimeFormatter MILLIS_UTC =
+      DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(ZoneOffset.UTC);
+
+  static String formatMillisUtc(Instant t) {
+    return MILLIS_UTC.format(t);
+  }
+
+  /** bid_placed event-ийн payload: createdAt нь bids.created_at-д бичигдсэн цагтай яг ижил. */
+  static Map<String, Object> placedPayload(Accepted a) {
+    Map<String, Object> placed = new LinkedHashMap<>();
+    placed.put("auctionId", a.cmd().auctionId());
+    placed.put("bidId", a.cmd().bidId());
+    placed.put("price", a.price());
+    placed.put("endsAt", a.endsAt().toString());
+    placed.put("bidCount", a.bidCount());
+    placed.put("bidder", a.bidder());
+    placed.put("createdAt", formatMillisUtc(a.createdAt()));
+    return placed;
+  }
 
   public record Rejected(BidCommand cmd, Rejection reason) implements Outcome {}
 
@@ -191,6 +216,8 @@ public class BidProcessor {
       }
       int balance = balances.get(c.userId());
       int bonus = bonuses.get(c.userId());
+      // bids.created_at нь TIMESTAMP(3) — DB-д дугуйрахгүй, socket payload-той ижил байхаар мс хүртэл тайрна
+      Instant bidTime = Instant.now().truncatedTo(ChronoUnit.MILLIS);
       changedAuctions.add(c.auctionId());
       changedWallets.add(c.userId());
 
@@ -200,7 +227,7 @@ public class BidProcessor {
             c.auctionId(),
             c.userId(),
             a.currentPrice,
-            Rows.ts(now),
+            Rows.ts(bidTime),
             Rows.ts(receivedAt),
             in.partition(),
             in.offset(),
@@ -221,7 +248,8 @@ public class BidProcessor {
               a.bidCount,
               balance + bonus,
               bonus,
-              bidderOf(bidders.get(c.userId()), c.userId())));
+              bidderOf(bidders.get(c.userId()), c.userId()),
+              bidTime));
     }
 
     // 5. Batch бичилт
@@ -295,12 +323,7 @@ public class BidProcessor {
           accepted.increment();
           endToEnd.record(Duration.ofMillis(Math.max(0, nowMs - a.cmd().receivedAtMs())));
           String auctionId = a.cmd().auctionId();
-          Map<String, Object> placed = new LinkedHashMap<>();
-          placed.put("auctionId", auctionId);
-          placed.put("price", a.price());
-          placed.put("endsAt", a.endsAt().toString());
-          placed.put("bidCount", a.bidCount());
-          placed.put("bidder", a.bidder());
+          Map<String, Object> placed = placedPayload(a);
           realtime.emitToAuction(auctionId, "bid_placed", placed);
           if (a.extended()) {
             realtime.emitToAuction(auctionId, "auction_extended", Map.of("auctionId", auctionId, "endsAt", a.endsAt().toString()));
