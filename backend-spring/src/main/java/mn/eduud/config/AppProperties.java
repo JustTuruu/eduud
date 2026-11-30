@@ -13,7 +13,9 @@ public record AppProperties(
     Bid bid,
     Scheduler scheduler,
     Credit credit,
-    Signup signup) {
+    Signup signup,
+    Revenue revenue,
+    Terms terms) {
 
   public record Jwt(String accessSecret, String refreshSecret, long accessTtlSec, long refreshTtlSec) {}
 
@@ -54,4 +56,13 @@ public record AppProperties(
 
   /** Бүртгүүлэхэд олгох нэг удаагийн урамшууллын эрх (0 = унтраана). */
   public record Signup(int bonusTokens) {}
+
+  /**
+   * Орлогын загвар (docs/business_model.md): bidValueMnt = нэг саналын үнэлгээ v (₮),
+   * defaultSellerSharePct = барааны эзний анхдагч хувь s, paymentFeePct = төлбөрийн шимтгэл, vatPct = НӨАТ.
+   */
+  public record Revenue(int bidValueMnt, int defaultSellerSharePct, double paymentFeePct, double vatPct) {}
+
+  /** Барааны эзэнд илгээсэн нөхцөлд хариу өгөх хугацаа (цаг). */
+  public record Terms(int confirmHours) {}
 }

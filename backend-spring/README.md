@@ -113,6 +113,36 @@ NestJS-ийн `.env`-тэй ижил нэртэй: `JWT_ACCESS_SECRET`, `JWT_REF
 | `BID_MAX_POLL_RECORDS`               | 500                                       | Нэг багцын дээд хэмжээ                 |
 | `SOCKET_PORT`                        | 3001                                      | Socket.IO                              |
 | `FLYWAY_BASELINE_VERSION`            | 0                                         | Prisma-гаар migrate хийсэн DB дээр `2` |
+| `BID_VALUE_MNT`                      | 650                                       | Нэг саналын үнэлгээ v (₮); дуудлага бүрт snapshot |
+| `DEFAULT_SELLER_SHARE_PCT`           | 40                                        | Барааны эзний анхдагч хувь s (зөвшөөрөгдөх хүрээ 20-60) |
+| `PAYMENT_FEE_PCT`                    | 1                                         | Төлбөрийн шимтгэл (платформын цэвэр орлогын таамагт) |
+| `VAT_PCT`                            | 10                                        | НӨАТ (платформын цэвэр орлогын таамагт) |
+| `TERMS_CONFIRM_HOURS`                | 48                                        | Нөхцөлд эзний хариу хүлээх хугацаа (цаг) |
+
+## Орлогын загвар ба барааны эзний зөвшөөрөл
+
+Дэлгэрэнгүй: [docs/business_model.md](../docs/business_model.md). Цэвэр тооцоо нь
+`mn.eduud.requests.RevenueRules` (тесттэй).
+
+Хүсэлтийн төлөв (нэмэгдсэн): `approved -> awaiting_confirmation -> confirmed | declined | approved (засвар)`.
+Хүсэлттэй дуудлагыг зөвхөн хүсэлт `confirmed` үед нийтэлнэ (үгүй бол 409). Хүсэлтгүй legacy дуудлагад хамаарахгүй.
+
+| Endpoint | Тайлбар |
+| --- | --- |
+| `POST /admin/auctions` | Нэмэлт `sellerSharePct` (20-60, анхдагч 40), `guaranteeMnt` (>= 0, анхдагч 0); `sellerId` хүсэлтийн эзнээс, `bidValueMnt` тохиргооноос |
+| `PATCH /admin/auctions/:id` | Мөн `sellerSharePct`, `guaranteeMnt`. Хүсэлт `awaiting_confirmation` үед 409; `confirmed` үед нөхцөл бодитоор өөрчлөгдвөл хүсэлт `approved` болно (дахин илгээх) |
+| `POST /admin/auctions/:id/send-terms` | Draft дуудлагын нөхцөлийг эзэнд илгээнэ (хүсэлт `approved` байх ёстой); socket `request_updated` |
+| `GET /auction-requests/mine` | Хүсэлт бүрт `confirmDeadline`, `ownerNote`, `auction` (null эсвэл нөхцөл, `estimates`, `currentPayoutMnt`, `settlement`) |
+| `POST /auction-requests/:id/terms/accept` | `awaiting_confirmation` -> `confirmed` (хугацаа дуусаагүй үед) |
+| `POST /auction-requests/:id/terms/decline` `{reason}` | -> `declined`, draft дуудлага `cancelled` |
+| `POST /auction-requests/:id/terms/revise` `{note}` | -> `approved`, `ownerNote` хадгална |
+| `GET /admin/settlements?status=` | Тооцооны жагсаалт (`awaiting_buyer` \| `ready` \| `paid`), `auctionTitle`, `seller {id,name,phone}` |
+| `POST /admin/settlements/:auctionId/mark-paid` `{note}` | `ready` -> `paid` (системээс гадуурх шилжүүлгийг баталгаажуулна); socket `payout_updated` |
+| `GET /admin/stats` | Шинэ `settlements` объект (эзний олгох дүн, платформын цэвэр орлогын таамаг, олгосон кредит, `creditLiabilityMnt`), `requests.awaitingConfirmation` |
+| `GET /auctions`, `GET /auctions/:id` | Нэмэлт `bidValueMnt` (snapshot, legacy-д тохиргооны анхдагч); detail-д `sellerId` |
+
+Өөрийн дуудлагад санал өгөх нь `OWN_AUCTION` ("Өөрийн бараанд санал өгөх боломжгүй") гэж татгалзагдана.
+Хариу өгөх хугацаа дууссан хүсэлтийг `AuctionScheduler` (5 с тутам) `declined` болгож, draft дуудлагыг цуцална.
 
 ## Хэмжилт
 

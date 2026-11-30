@@ -90,7 +90,7 @@ public class BidService {
   private void precheck(BidCommand cmd) {
     Map<String, Object> r =
         db.sql(
-                "SELECT a.status, a.starts_at, a.ends_at, a.last_bidder_id,"
+                "SELECT a.status, a.starts_at, a.ends_at, a.last_bidder_id, a.seller_id,"
                     + " (SELECT balance FROM wallets WHERE user_id = ?) AS balance,"
                     + " (SELECT bonus_tokens FROM wallets WHERE user_id = ?) AS bonus_tokens"
                     + " FROM auctions a WHERE a.id = ?")
@@ -103,6 +103,7 @@ public class BidService {
     s.startsAt = (Instant) r.get("startsAt");
     s.endsAt = (Instant) r.get("endsAt");
     s.lastBidderId = (String) r.get("lastBidderId");
+    s.sellerId = (String) r.get("sellerId");
     Rejection rej = AuctionLogic.validateBid(s, cmd.userId(), Instant.ofEpochMilli(cmd.receivedAtMs()));
     if (rej != null) throw ApiException.badRequest(rej.message);
     Object balance = r.get("balance");

@@ -117,4 +117,84 @@ class AuctionRequestRulesTest {
     }
     assertThat(AuctionRequestRules.canCreateAuction(null)).isFalse();
   }
+
+  // ---------- Барааны эзний зөвшөөрөл (SD-08) ----------
+
+  private static final java.time.Instant NOW = java.time.Instant.parse("2026-06-01T10:00:00Z");
+
+  @Test
+  void termsSendableOnlyFromApproved() {
+    assertThat(AuctionRequestRules.canSendTerms("approved")).isTrue();
+    for (String st : new String[] {"pending", "awaiting_confirmation", "confirmed", "declined", "rejected", null}) {
+      assertThat(AuctionRequestRules.canSendTerms(st)).as(String.valueOf(st)).isFalse();
+    }
+  }
+
+  @Test
+  void termsAcceptableOnlyWhileAwaitingAndBeforeDeadline() {
+    assertThat(AuctionRequestRules.canAcceptTerms("awaiting_confirmation", NOW.plusSeconds(60), NOW)).isTrue();
+    assertThat(AuctionRequestRules.canAcceptTerms("awaiting_confirmation", null, NOW)).isTrue();
+    assertThat(AuctionRequestRules.canAcceptTerms("awaiting_confirmation", NOW, NOW)).isFalse();
+    assertThat(AuctionRequestRules.canAcceptTerms("awaiting_confirmation", NOW.minusSeconds(1), NOW)).isFalse();
+    assertThat(AuctionRequestRules.canAcceptTerms("approved", NOW.plusSeconds(60), NOW)).isFalse();
+    assertThat(AuctionRequestRules.canAcceptTerms("confirmed", NOW.plusSeconds(60), NOW)).isFalse();
+    assertThat(AuctionRequestRules.canAcceptTerms("declined", NOW.plusSeconds(60), NOW)).isFalse();
+  }
+
+  @Test
+  void termsDeclineAndReviseOnlyWhileAwaiting() {
+    assertThat(AuctionRequestRules.canDeclineTerms("awaiting_confirmation")).isTrue();
+    assertThat(AuctionRequestRules.canReviseTerms("awaiting_confirmation")).isTrue();
+    for (String st : new String[] {"approved", "confirmed", "declined", "pending"}) {
+      assertThat(AuctionRequestRules.canDeclineTerms(st)).as(st).isFalse();
+      assertThat(AuctionRequestRules.canReviseTerms(st)).as(st).isFalse();
+    }
+  }
+
+  @Test
+  void termsExpiredAtDeadlineInclusive() {
+    assertThat(AuctionRequestRules.isTermsExpired(null, NOW)).isFalse();
+    assertThat(AuctionRequestRules.isTermsExpired(NOW.plusMillis(1), NOW)).isFalse();
+    assertThat(AuctionRequestRules.isTermsExpired(NOW, NOW)).isTrue();
+  }
+
+  @Test
+  void auctionPublishableOnlyWhenRequestConfirmed() {
+    assertThat(AuctionRequestRules.canPublishAuction("confirmed")).isTrue();
+    for (String st : new String[] {"approved", "awaiting_confirmation", "declined", null}) {
+      assertThat(AuctionRequestRules.canPublishAuction(st)).as(String.valueOf(st)).isFalse();
+    }
+  }
+
+  @Test
+  void adminCannotEditWhileAwaitingOwner() {
+    assertThat(AuctionRequestRules.canAdminEditAuction("awaiting_confirmation")).isFalse();
+    assertThat(AuctionRequestRules.canAdminEditAuction("approved")).isTrue();
+    assertThat(AuctionRequestRules.canAdminEditAuction("confirmed")).isTrue();
+    assertThat(AuctionRequestRules.canAdminEditAuction(null)).isTrue(); // legacy, хүсэлтгүй
+  }
+
+  @Test
+  void confirmationResetOnlyWhenConfirmedAndTermsChanged() {
+    assertThat(AuctionRequestRules.resetsConfirmation("confirmed", true)).isTrue();
+    assertThat(AuctionRequestRules.resetsConfirmation("confirmed", false)).isFalse();
+    assertThat(AuctionRequestRules.resetsConfirmation("approved", true)).isFalse();
+    assertThat(AuctionRequestRules.resetsConfirmation(null, true)).isFalse();
+  }
+
+  @Test
+  void ownerNoteValidation() {
+    assertThat(AuctionRequestRules.validateOwnerNote("  Үнэ бага байна ", true)).isEqualTo("Үнэ бага байна");
+    assertThat(AuctionRequestRules.validateOwnerNote("  ", false)).isNull();
+    assertThat(AuctionRequestRules.validateOwnerNote(null, false)).isNull();
+    assertThatThrownBy(() -> AuctionRequestRules.validateOwnerNote(" ", true)).isInstanceOf(ApiException.class);
+    assertThatThrownBy(() -> AuctionRequestRules.validateOwnerNote("a".repeat(501), false))
+        .isInstanceOf(ApiException.class);
+  }
+
+  @Test
+  void allStatusesIncludeTermsStatuses() {
+    assertThat(AuctionRequestRules.ALL_STATUSES)
+        .contains("awaiting_confirmation", "confirmed", "declined");
+  }
 }

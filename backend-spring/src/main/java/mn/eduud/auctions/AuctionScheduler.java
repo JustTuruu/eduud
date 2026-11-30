@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import mn.eduud.config.AppProperties;
 import mn.eduud.kafka.PartitionLagChecker;
+import mn.eduud.requests.RequestTermsService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -22,8 +23,13 @@ import org.springframework.stereotype.Component;
 public class AuctionScheduler {
   private static final Logger log = LoggerFactory.getLogger(AuctionScheduler.class);
 
+  /** Нөхцөлд хариу өгөх хугацаа дууссан хүсэлтийг шалгах давтамж (мс). */
+  private static final long TERMS_CHECK_INTERVAL_MS = 5_000;
+
   private final AuctionsService auctions;
+  private final RequestTermsService terms;
   private final PartitionLagChecker lagChecker;
+  private volatile long lastTermsCheckMs;
   private final long maxWaitMs;
   private final Map<String, Long> waitingSince = new ConcurrentHashMap<>();
 
@@ -31,11 +37,13 @@ public class AuctionScheduler {
 
   public AuctionScheduler(
       AuctionsService auctions,
+      RequestTermsService terms,
       ObjectProvider<PartitionLagChecker> lagChecker,
       AppProperties props,
       @org.springframework.beans.factory.annotation.Value("${app.runtime-enabled:true}") boolean enabled) {
     this.enabled = enabled;
     this.auctions = auctions;
+    this.terms = terms;
     this.lagChecker = lagChecker.getIfAvailable();
     this.maxWaitMs = props.scheduler().maxFinalizeWaitMs();
   }
@@ -52,9 +60,18 @@ public class AuctionScheduler {
         }
       }
       auctions.expireOrders();
+      expireTermsIfDue();
     } catch (Exception e) {
       log.warn("Scheduler tick алдаа (DB бэлэн биш байж магадгүй): {}", e.getMessage());
     }
+  }
+
+  /** Эзний хариу хүлээсэн хугацаа дууссан хүсэлтүүдийг declined болгоно (idempotent, 5 с тутам). */
+  private void expireTermsIfDue() {
+    long now = System.currentTimeMillis();
+    if (now - lastTermsCheckMs < TERMS_CHECK_INTERVAL_MS) return;
+    lastTermsCheckMs = now;
+    terms.expireOverdue();
   }
 
   private boolean canFinalize(String auctionId) {

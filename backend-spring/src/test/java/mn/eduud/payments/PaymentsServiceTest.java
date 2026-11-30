@@ -42,7 +42,7 @@ class PaymentsServiceTest {
     // Транзакцийн callback-ийг шууд ажиллуулна
     when(tx.execute(any()))
         .thenAnswer(inv -> ((TransactionCallback<Object>) inv.getArgument(0)).doInTransaction(null));
-    service = new PaymentsService(db, rows, tx, wire, realtime);
+    service = new PaymentsService(db, rows, tx, wire, realtime, mock(mn.eduud.settlements.SettlementService.class));
   }
 
   @Test

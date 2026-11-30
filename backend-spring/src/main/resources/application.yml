@@ -101,3 +101,15 @@ app:
   signup:
     # Бүртгүүлэхэд олгох нэг удаагийн урамшууллын эрх; 0 = унтраана
     bonus-tokens: ${SIGNUP_BONUS_TOKENS:5}
+  revenue:
+    # Орлогын загвар (docs/business_model.md)
+    # v: нэг саналын үнэлгээ (₮); дуудлага бүрт snapshot хийгдэнэ
+    bid-value-mnt: ${BID_VALUE_MNT:650}
+    # s: барааны эзний анхдагч хувь (зөвшөөрөгдөх хүрээ 20-60)
+    default-seller-share-pct: ${DEFAULT_SELLER_SHARE_PCT:40}
+    # Платформын цэвэр орлогын таамаглалд: төлбөрийн шимтгэл ба НӨАТ (хувиар)
+    payment-fee-pct: ${PAYMENT_FEE_PCT:1}
+    vat-pct: ${VAT_PCT:10}
+  terms:
+    # Нөхцөлийг барааны эзэнд илгээснээс хойш хариу хүлээх хугацаа (цаг)
+    confirm-hours: ${TERMS_CONFIRM_HOURS:48}

@@ -9,12 +9,16 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import mn.eduud.auctions.AuctionRounds;
 import mn.eduud.auctions.AuctionsService;
 import mn.eduud.categories.CategoriesService;
 import mn.eduud.common.ApiException;
+import mn.eduud.config.AppProperties;
 import mn.eduud.requests.AuctionRequestRules;
+import mn.eduud.requests.RequestTermsService;
+import mn.eduud.requests.RevenueRules;
 import mn.eduud.common.Ids;
 import mn.eduud.common.Rows;
 import mn.eduud.common.auth.AuthAnnotations.CurrentUser;
@@ -49,7 +53,8 @@ public class AdminController {
   private static final String ADMIN_AUCTION_SELECT =
       "SELECT a.id, a.title, a.description, a.images, a.start_price, a.increment, a.soft_close_sec, a.extend_sec,"
           + " a.hard_close_at, a.starts_at, a.ends_at, a.current_price, a.bid_count, a.last_bidder_id, a.status,"
-          + " a.request_id, a.created_by AS created_by_id, a.created_at, a.updated_at, a.rounds, a.category_id, c.name AS category_name,"
+          + " a.request_id, a.seller_id, a.seller_share_pct, a.guarantee_mnt, a.bid_value_mnt, r.status::text AS request_status,"
+          + " a.created_by AS created_by_id, a.created_at, a.updated_at, a.rounds, a.category_id, c.name AS category_name,"
           + " CASE WHEN lb.id IS NULL THEN NULL ELSE json_build_object('id', lb.id, 'name', lb.name) END AS last_bidder,"
           + " CASE WHEN o.id IS NULL THEN NULL ELSE json_build_object('id', o.id, 'auctionId', o.auction_id,"
           + "   'winnerId', o.winner_id, 'finalPrice', o.final_price,"
@@ -58,7 +63,7 @@ public class AdminController {
           + "   'createdAt', to_char(o.created_at, 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"'),"
           + "   'updatedAt', to_char(o.updated_at, 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"')) END AS \"order\""
           + " FROM auctions a LEFT JOIN users lb ON lb.id = a.last_bidder_id LEFT JOIN orders o ON o.auction_id = a.id AND o.prize_place IS NULL"
-          + " LEFT JOIN categories c ON c.id = a.category_id";
+          + " LEFT JOIN categories c ON c.id = a.category_id LEFT JOIN auction_requests r ON r.id = a.request_id";
 
   private final JdbcClient db;
   private final Rows rows;
@@ -66,6 +71,8 @@ public class AdminController {
   private final AuctionsService auctions;
   private final RealtimeGateway realtime;
   private final CategoriesService categories;
+  private final RequestTermsService terms;
+  private final AppProperties props;
 
   public AdminController(
       JdbcClient db,
@@ -73,13 +80,17 @@ public class AdminController {
       TransactionTemplate tx,
       AuctionsService auctions,
       RealtimeGateway realtime,
-      CategoriesService categories) {
+      CategoriesService categories,
+      RequestTermsService terms,
+      AppProperties props) {
     this.db = db;
     this.rows = rows;
     this.tx = tx;
     this.auctions = auctions;
     this.realtime = realtime;
     this.categories = categories;
+    this.terms = terms;
+    this.props = props;
   }
 
   // ---------- DTOs ----------
@@ -98,7 +109,11 @@ public class AdminController {
       @NotNull Instant startsAt,
       @NotNull Instant endsAt,
       List<AuctionRounds.Round> rounds,
-      String categoryId) {}
+      String categoryId,
+      /** Барааны эзний хувь s (20-60), байхгүй бол анхдагч (DEFAULT_SELLER_SHARE_PCT) */
+      Integer sellerSharePct,
+      /** Баталгаат доод дүн G (₮), байхгүй бол 0 */
+      @Min(0) Integer guaranteeMnt) {}
 
   public record UpdateAuctionDto(
       @Size(min = 3, max = 120) String title,
@@ -112,7 +127,9 @@ public class AdminController {
       Instant startsAt,
       Instant endsAt,
       List<AuctionRounds.Round> rounds,
-      String categoryId) {}
+      String categoryId,
+      Integer sellerSharePct,
+      @Min(0) Integer guaranteeMnt) {}
 
   public record UpsertPackageDto(@NotNull @Min(1) Integer tokens, @NotNull @Min(100) Integer priceMnt, Boolean active, Integer sortOrder) {}
 
@@ -156,19 +173,23 @@ public class AdminController {
     }
     String categoryId = blankToNull(dto.categoryId());
     categories.requireExists(categoryId);
+    int sharePct =
+        RevenueRules.validateSharePct(
+            dto.sellerSharePct() == null ? props.revenue().defaultSellerSharePct() : dto.sellerSharePct());
+    long guarantee = RevenueRules.validateGuarantee(dto.guaranteeMnt() == null ? 0L : dto.guaranteeMnt().longValue());
     String id = Ids.uuid();
     final Instant fStartsAt = startsAt;
     final Instant fEndsAt = endsAt;
     final String fRoundsJson = roundsJson;
     tx.executeWithoutResult(
         s -> {
-    String reqStatus =
-        db.sql("SELECT status::text FROM auction_requests WHERE id = ? FOR UPDATE")
+    Map<String, Object> req =
+        db.sql("SELECT status::text AS status, user_id FROM auction_requests WHERE id = ? FOR UPDATE")
             .param(dto.requestId())
-            .query(String.class)
+            .query(rows.camel())
             .optional()
             .orElseThrow(() -> ApiException.notFound("Хүсэлт олдсонгүй"));
-    if (!AuctionRequestRules.canCreateAuction(reqStatus)) {
+    if (!AuctionRequestRules.canCreateAuction((String) req.get("status"))) {
       throw ApiException.conflict("Зөвхөн зөвшөөрөгдсөн хүсэлтээс дуудлага худалдаа үүсгэнэ.");
     }
     Integer existing =
@@ -181,8 +202,9 @@ public class AdminController {
     }
     db.sql(
             "INSERT INTO auctions (id, title, description, images, start_price, increment, soft_close_sec, extend_sec,"
-                + " hard_close_at, starts_at, ends_at, current_price, status, created_by, updated_at, rounds, category_id, request_id)"
-                + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, now(), CAST(? AS jsonb), ?, ?)")
+                + " hard_close_at, starts_at, ends_at, current_price, status, created_by, updated_at, rounds, category_id, request_id,"
+                + " seller_id, seller_share_pct, guarantee_mnt, bid_value_mnt)"
+                + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, now(), CAST(? AS jsonb), ?, ?, ?, ?, ?, ?)")
         .params(
             id,
             dto.title(),
@@ -199,60 +221,147 @@ public class AdminController {
             user.id(),
             fRoundsJson,
             categoryId,
-            dto.requestId())
+            dto.requestId(),
+            req.get("userId"),
+            sharePct,
+            guarantee,
+            props.revenue().bidValueMnt())
         .update();
         });
     return auctionRow(id);
   }
 
+  /**
+   * Draft дуудлагыг засна. Хүсэлттэй дуудлагад:
+   * <ul>
+   *   <li>хүсэлт 'awaiting_confirmation' бол 409 «Эзний хариуг хүлээж байна» (нөхцөл эзний гарт);</li>
+   *   <li>хүсэлт 'confirmed' байхад нөхцөлийн талбар (sellerSharePct, guaranteeMnt, startPrice, increment,
+   *       startsAt/endsAt/rounds, hardCloseAt) БОДИТООР өөрчлөгдвөл хүсэлт 'approved' болж, нөхцөлийг
+   *       дахин илгээж эзэнд зөвшөөрүүлэх шаардлагатай болно. Утга нь хуучинтайгаа ижил бол шинэчлэгдэхгүй.</li>
+   * </ul>
+   * Түгжээний дараалал: хүсэлт -> дуудлага.
+   */
   @PatchMapping("/auctions/{id}")
   public Map<String, Object> updateAuction(@PathVariable UUID id, @Valid @RequestBody UpdateAuctionDto dto) {
-    String status =
-        db.sql("SELECT status FROM auctions WHERE id = ?")
-            .param(id.toString())
-            .query(String.class)
-            .optional()
-            .orElseThrow(() -> ApiException.notFound("Дуудлага худалдаа олдсонгүй"));
-    if (!"draft".equals(status)) {
-      throw ApiException.badRequest("Зөвхөн draft auction засах боломжтой.");
-    }
-
-    List<String> sets = new ArrayList<>();
-    List<Object> params = new ArrayList<>();
-    set(sets, params, "title", dto.title());
-    set(sets, params, "description", dto.description());
-    if (dto.images() != null) set(sets, params, "images", dto.images().toArray(new String[0]));
-    set(sets, params, "start_price", dto.startPrice());
-    if (dto.startPrice() != null) set(sets, params, "current_price", dto.startPrice());
-    set(sets, params, "increment", dto.increment());
-    set(sets, params, "soft_close_sec", dto.softCloseSec());
-    set(sets, params, "extend_sec", dto.extendSec());
-    set(sets, params, "hard_close_at", Rows.ts(dto.hardCloseAt()));
-    if (dto.rounds() != null) {
-      // Зөвхөн draft үед (дээрх guard) — хуваарь эхлэх/дуусах хугацааг тодорхойлно
-      AuctionRounds.validate(dto.rounds());
-      sets.add("rounds = CAST(? AS jsonb)");
-      params.add(AuctionRounds.toJson(dto.rounds()));
-      set(sets, params, "starts_at", Rows.ts(dto.rounds().get(0).startsAt()));
-      set(sets, params, "ends_at", Rows.ts(dto.rounds().get(dto.rounds().size() - 1).endsAt()));
-    } else {
-      set(sets, params, "starts_at", Rows.ts(dto.startsAt()));
-      set(sets, params, "ends_at", Rows.ts(dto.endsAt()));
-    }
+    String auctionId = id.toString();
+    Integer sharePct = dto.sellerSharePct() == null ? null : RevenueRules.validateSharePct(dto.sellerSharePct());
+    Integer guarantee =
+        dto.guaranteeMnt() == null ? null : (int) RevenueRules.validateGuarantee(dto.guaranteeMnt().longValue());
+    if (dto.rounds() != null) AuctionRounds.validate(dto.rounds());
+    String categoryId = null;
     if (dto.categoryId() != null) {
       // Хоосон string = ангилалгүй болгох
-      String categoryId = blankToNull(dto.categoryId());
+      categoryId = blankToNull(dto.categoryId());
       categories.requireExists(categoryId);
-      sets.add("category_id = ?");
-      params.add(categoryId);
     }
-    sets.add("updated_at = now()");
-    params.add(id.toString());
+    final String fCategoryId = categoryId;
+
     tx.executeWithoutResult(
         s -> {
+          String requestId =
+              (String)
+                  db.sql("SELECT request_id FROM auctions WHERE id = ?")
+                      .param(auctionId)
+                      .query(rows.camel())
+                      .optional()
+                      .orElseThrow(() -> ApiException.notFound("Дуудлага худалдаа олдсонгүй"))
+                      .get("requestId");
+          String reqStatus = null;
+          if (requestId != null) {
+            reqStatus =
+                db.sql("SELECT status::text FROM auction_requests WHERE id = ? FOR UPDATE")
+                    .param(requestId)
+                    .query(String.class)
+                    .optional()
+                    .orElse(null);
+          }
+          Map<String, Object> cur =
+              db.sql(
+                      "SELECT status::text AS status, start_price, increment, starts_at, ends_at, hard_close_at,"
+                          + " rounds::text AS rounds, seller_share_pct, guarantee_mnt FROM auctions WHERE id = ? FOR UPDATE")
+                  .param(auctionId)
+                  .query(rows.camel())
+                  .single();
+          if (!"draft".equals(cur.get("status"))) {
+            throw ApiException.badRequest("Зөвхөн draft auction засах боломжтой.");
+          }
+          if (!AuctionRequestRules.canAdminEditAuction(reqStatus)) {
+            throw ApiException.conflict("Эзний хариуг хүлээж байна");
+          }
+
+          List<String> sets = new ArrayList<>();
+          List<Object> params = new ArrayList<>();
+          set(sets, params, "title", dto.title());
+          set(sets, params, "description", dto.description());
+          if (dto.images() != null) set(sets, params, "images", dto.images().toArray(new String[0]));
+          set(sets, params, "start_price", dto.startPrice());
+          if (dto.startPrice() != null) set(sets, params, "current_price", dto.startPrice());
+          set(sets, params, "increment", dto.increment());
+          set(sets, params, "soft_close_sec", dto.softCloseSec());
+          set(sets, params, "extend_sec", dto.extendSec());
+          set(sets, params, "hard_close_at", Rows.ts(dto.hardCloseAt()));
+          set(sets, params, "seller_share_pct", sharePct);
+          set(sets, params, "guarantee_mnt", guarantee);
+          if (dto.rounds() != null) {
+            // Зөвхөн draft үед (дээрх guard) — хуваарь эхлэх/дуусах хугацааг тодорхойлно
+            sets.add("rounds = CAST(? AS jsonb)");
+            params.add(AuctionRounds.toJson(dto.rounds()));
+            set(sets, params, "starts_at", Rows.ts(dto.rounds().get(0).startsAt()));
+            set(sets, params, "ends_at", Rows.ts(dto.rounds().get(dto.rounds().size() - 1).endsAt()));
+          } else {
+            set(sets, params, "starts_at", Rows.ts(dto.startsAt()));
+            set(sets, params, "ends_at", Rows.ts(dto.endsAt()));
+          }
+          if (dto.categoryId() != null) {
+            sets.add("category_id = ?");
+            params.add(fCategoryId);
+          }
+          sets.add("updated_at = now()");
+          params.add(auctionId);
           db.sql("UPDATE auctions SET " + String.join(", ", sets) + " WHERE id = ?").params(params).update();
+
+          if (AuctionRequestRules.resetsConfirmation(reqStatus, termsChanged(dto, cur, sharePct, guarantee))) {
+            db.sql(
+                    "UPDATE auction_requests SET status = 'approved', confirm_deadline = NULL, updated_at = now()"
+                        + " WHERE id = ? AND status = 'confirmed'")
+                .param(requestId)
+                .update();
+          }
         });
-    return auctionRow(id.toString());
+    return auctionRow(auctionId);
+  }
+
+  /** Эзний зөвшөөрсөн нөхцөлийн талбар одоогийн утгаасаа бодитоор өөрчлөгдсөн эсэх. */
+  private static boolean termsChanged(UpdateAuctionDto dto, Map<String, Object> cur, Integer sharePct, Integer guarantee) {
+    if (differs(sharePct, cur.get("sellerSharePct"))) return true;
+    if (differs(guarantee, cur.get("guaranteeMnt"))) return true;
+    if (differs(dto.startPrice(), cur.get("startPrice"))) return true;
+    if (differs(dto.increment(), cur.get("increment"))) return true;
+    if (dto.hardCloseAt() != null
+        && !Objects.equals(dto.hardCloseAt().truncatedTo(java.time.temporal.ChronoUnit.MILLIS), cur.get("hardCloseAt"))) {
+      return true;
+    }
+    if (dto.rounds() != null) {
+      return !Objects.equals(dto.rounds(), AuctionRounds.parse((String) cur.get("rounds")));
+    }
+    return instantDiffers(dto.startsAt(), cur.get("startsAt")) || instantDiffers(dto.endsAt(), cur.get("endsAt"));
+  }
+
+  private static boolean differs(Integer next, Object cur) {
+    return next != null && (cur == null || next.intValue() != ((Number) cur).intValue());
+  }
+
+  private static boolean instantDiffers(Instant next, Object cur) {
+    return next != null && !next.truncatedTo(java.time.temporal.ChronoUnit.MILLIS).equals(cur);
+  }
+
+  /**
+   * Нөхцөлийг (s, G, үнэ, хугацаа) барааны эзэнд илгээнэ: хүсэлт approved -> awaiting_confirmation,
+   * хариу өгөх хугацаа = одоо + TERMS_CONFIRM_HOURS. Эзэнд `request_updated` socket event явна.
+   */
+  @PostMapping("/auctions/{id}/send-terms")
+  public Map<String, Object> sendTerms(@PathVariable UUID id) {
+    return terms.sendTerms(id.toString());
   }
 
   private static String blankToNull(String v) {
@@ -270,6 +379,7 @@ public class AdminController {
         db.sql(
             "SELECT a.id, a.title, a.description, a.images, a.start_price, a.increment, a.soft_close_sec, a.extend_sec,"
                 + " a.hard_close_at, a.starts_at, a.ends_at, a.current_price, a.bid_count, a.last_bidder_id, a.status,"
+                + " a.request_id, a.seller_id, a.seller_share_pct, a.guarantee_mnt, a.bid_value_mnt,"
                 + " a.created_by AS created_by_id, a.created_at, a.updated_at, a.rounds, a.category_id,"
                 + " c.name AS category_name FROM auctions a LEFT JOIN categories c ON c.id = a.category_id"
                 + " WHERE a.id = ?")

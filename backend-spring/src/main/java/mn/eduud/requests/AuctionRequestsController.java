@@ -22,16 +22,18 @@ import org.springframework.web.bind.annotation.RestController;
 /** UC-05: хэрэглэгч өөрийн бараагаар дуудлага худалдаа зохион байгуулахыг хүснэ. */
 @RestController
 public class AuctionRequestsController {
-  private static final String COLUMNS =
+  static final String COLUMNS =
       "id, title, description, category, start_price, preferred_date, other_info, status::text AS status, admin_note,"
-          + " created_at, updated_at";
+          + " confirm_deadline, owner_note, created_at, updated_at";
 
   private final JdbcClient db;
   private final Rows rows;
+  private final RequestTermsService terms;
 
-  public AuctionRequestsController(JdbcClient db, Rows rows) {
+  public AuctionRequestsController(JdbcClient db, Rows rows, RequestTermsService terms) {
     this.db = db;
     this.rows = rows;
+    this.terms = terms;
   }
 
   public record CreateRequestDto(
@@ -55,6 +57,10 @@ public class AuctionRequestsController {
 
   public record DecisionDto(String status, String note) {}
 
+  public record DeclineTermsDto(String reason) {}
+
+  public record ReviseTermsDto(String note) {}
+
   @PostMapping("/auction-requests")
   @ResponseStatus(HttpStatus.CREATED)
   public Map<String, Object> create(@CurrentUser AuthUser user, @RequestBody CreateRequestDto dto) {
@@ -75,13 +81,33 @@ public class AuctionRequestsController {
         .single();
   }
 
-  /** Өөрийн хүсэлтүүд, шинэ нь эхэндээ. */
+  /**
+   * Өөрийн хүсэлтүүд, шинэ нь эхэндээ. Хүсэлт бүрт `auction` (үүссэн дуудлага, таамаглал, тооцоо; байхгүй бол null),
+   * `confirmDeadline`, `ownerNote` орно.
+   */
   @GetMapping("/auction-requests/mine")
   public List<Map<String, Object>> mine(@CurrentUser AuthUser user) {
-    return db.sql("SELECT " + COLUMNS + " FROM auction_requests WHERE user_id = ? ORDER BY created_at DESC LIMIT 100")
-        .param(user.id())
-        .query(rows.camel())
-        .list();
+    return terms.mine(user.id());
+  }
+
+  /** Админы илгээсэн нөхцөлийг зөвшөөрнө (awaiting_confirmation -> confirmed, хугацаа дуусаагүй үед). */
+  @PostMapping("/auction-requests/{id}/terms/accept")
+  public Map<String, Object> acceptTerms(@CurrentUser AuthUser user, @PathVariable String id) {
+    return terms.accept(user.id(), id);
+  }
+
+  /** Нөхцөлөөс татгалзана (-> declined), холбогдох draft дуудлага цуцлагдана. */
+  @PostMapping("/auction-requests/{id}/terms/decline")
+  public Map<String, Object> declineTerms(
+      @CurrentUser AuthUser user, @PathVariable String id, @RequestBody(required = false) DeclineTermsDto dto) {
+    return terms.decline(user.id(), id, dto == null ? null : dto.reason());
+  }
+
+  /** Нөхцөлд засвар хүснэ (-> approved + owner_note), админ засаад дахин илгээнэ. */
+  @PostMapping("/auction-requests/{id}/terms/revise")
+  public Map<String, Object> reviseTerms(
+      @CurrentUser AuthUser user, @PathVariable String id, @RequestBody(required = false) ReviseTermsDto dto) {
+    return terms.revise(user.id(), id, dto == null ? null : dto.note());
   }
 
   @PatchMapping("/auction-requests/{id}")
@@ -148,8 +174,10 @@ public class AuctionRequestsController {
   public List<Map<String, Object>> adminList(@RequestParam(required = false) String status) {
     String sql =
         "SELECT r.id, r.user_id, r.title, r.description, r.category, r.start_price, r.preferred_date,"
-            + " r.other_info, r.status::text AS status, r.admin_note, r.created_at, r.updated_at,"
+            + " r.other_info, r.status::text AS status, r.admin_note, r.owner_note, r.confirm_deadline,"
+            + " r.created_at, r.updated_at,"
             + " (SELECT a.id FROM auctions a WHERE a.request_id = r.id) AS auction_id,"
+            + " (SELECT a.status::text FROM auctions a WHERE a.request_id = r.id) AS auction_status,"
             + " json_build_object('id', u.id, 'name', u.name, 'phone', u.phone) AS user"
             + " FROM auction_requests r JOIN users u ON u.id = r.user_id";
     if (status != null && AuctionRequestRules.ALL_STATUSES.contains(status)) {

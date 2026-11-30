@@ -9,6 +9,8 @@ import mn.eduud.common.Ids;
 import mn.eduud.common.Rows;
 import mn.eduud.config.AppProperties;
 import mn.eduud.realtime.RealtimeGateway;
+import mn.eduud.requests.AuctionRequestRules;
+import mn.eduud.settlements.SettlementService;
 import mn.eduud.wallet.CreditService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,18 +27,21 @@ public class AuctionsService {
       "CASE WHEN lb.id IS NULL THEN NULL ELSE json_build_object('id', lb.id, 'name', lb.name, 'avatarUrl', lb.avatar_url) END";
 
   /** auctions хүснэгтийн бүх багана (Prisma-ийн field нэрээр). */
-  static final String AUCTION_COLUMNS =
+  static final String AUCTION_COLUMNS_BASE =
       "a.id, a.title, a.description, a.images, a.start_price, a.increment, a.soft_close_sec, a.extend_sec,"
           + " a.hard_close_at, a.starts_at, a.ends_at, a.current_price, a.bid_count, a.last_bidder_id, a.status,"
           + " a.created_by AS created_by_id, a.created_at, a.updated_at, a.rounds,"
-          + " a.category_id, c.name AS category_name";
+          + " a.category_id, c.name AS category_name, a.seller_id";
 
   private final JdbcClient db;
   private final Rows rows;
   private final TransactionTemplate tx;
   private final RealtimeGateway realtime;
   private final CreditService credit;
+  private final SettlementService settlements;
   private final int payDeadlineHours;
+  /** Саналын үнэлгээ v: хуучин (snapshot-гүй) дуудлагад тохиргооны анхдагчийг харуулна. */
+  private final String bidValueColumn;
 
   public AuctionsService(
       JdbcClient db,
@@ -44,13 +49,17 @@ public class AuctionsService {
       TransactionTemplate tx,
       RealtimeGateway realtime,
       CreditService credit,
+      SettlementService settlements,
       AppProperties props) {
     this.db = db;
     this.rows = rows;
     this.tx = tx;
     this.realtime = realtime;
     this.credit = credit;
+    this.settlements = settlements;
     this.payDeadlineHours = props.orders().payDeadlineHours();
+    // int тохиргоо тул SQL-д шууд оруулахад аюулгүй
+    this.bidValueColumn = "COALESCE(a.bid_value_mnt, " + props.revenue().bidValueMnt() + ") AS bid_value_mnt";
   }
 
   // ---------- Public queries ----------
@@ -71,6 +80,8 @@ public class AuctionsService {
     var q =
         db.sql(
             "SELECT a.id, a.title, a.images, a.increment, a.current_price, a.bid_count, a.starts_at, a.ends_at, a.status, a.rounds, a.category_id, c.name AS category_name, "
+                + bidValueColumn
+                + ", "
                 + LAST_BIDDER_JSON
                 + " AS last_bidder FROM auctions a LEFT JOIN users lb ON lb.id = a.last_bidder_id"
                 + " LEFT JOIN categories c ON c.id = a.category_id WHERE "
@@ -86,7 +97,9 @@ public class AuctionsService {
     Map<String, Object> auction =
         db.sql(
                 "SELECT "
-                    + AUCTION_COLUMNS
+                    + AUCTION_COLUMNS_BASE
+                    + ", "
+                    + bidValueColumn
                     + ", "
                     + LAST_BIDDER_JSON
                     + " AS last_bidder FROM auctions a LEFT JOIN users lb ON lb.id = a.last_bidder_id"
@@ -131,14 +144,35 @@ public class AuctionsService {
 
   // ---------- Lifecycle (админ) ----------
 
-  /** Админ draft auction-ыг нийтэлнэ: scheduled эсвэл шууд live. */
+  /**
+   * Админ draft auction-ыг нийтэлнэ: scheduled эсвэл шууд live. Хүсэлттэй (request_id) дуудлагыг
+   * зөвхөн хүсэлт нь 'confirmed' (барааны эзэн нөхцөлийг зөвшөөрсөн) үед нийтэлнэ — нэг UPDATE дотор
+   * шалгана тул эзний татгалзалттай уралдахгүй. Хүсэлтгүй legacy дуудлагад хамаарахгүй.
+   */
   public Map<String, Object> publish(String auctionId) {
     Map<String, Object> a = findOrThrow(auctionId);
     if (!"draft".equals(a.get("status"))) throw ApiException.badRequest("Зөвхөн draft auction нийтлэх боломжтой.");
     boolean live = !((Instant) a.get("startsAt")).isAfter(Instant.now());
-    db.sql("UPDATE auctions SET status = CAST(? AS \"AuctionStatus\"), updated_at = now() WHERE id = ?")
-        .params(live ? "live" : "scheduled", auctionId)
-        .update();
+    int n =
+        db.sql(
+                "UPDATE auctions SET status = CAST(? AS \"AuctionStatus\"), updated_at = now()"
+                    + " WHERE id = ? AND status = 'draft' AND (request_id IS NULL OR EXISTS"
+                    + " (SELECT 1 FROM auction_requests r WHERE r.id = auctions.request_id AND r.status = 'confirmed'))")
+            .params(live ? "live" : "scheduled", auctionId)
+            .update();
+    if (n == 0) {
+      String reqStatus =
+          db.sql(
+                  "SELECT r.status::text FROM auctions a JOIN auction_requests r ON r.id = a.request_id WHERE a.id = ?")
+              .param(auctionId)
+              .query(String.class)
+              .optional()
+              .orElse(null);
+      if (reqStatus != null && !AuctionRequestRules.canPublishAuction(reqStatus)) {
+        throw ApiException.conflict("Барааны эзэн нөхцөлийг зөвшөөрөөгүй тул нийтлэх боломжгүй.");
+      }
+      throw ApiException.conflict("Дуудлага худалдааны төлөв өөрчлөгдсөн байна. Дахин оролдоно уу.");
+    }
     if (live) realtime.emitToAuction(auctionId, "auction_started", Map.of("auctionId", auctionId));
     // Эхлэх/дуусах хугацааг AuctionScheduler өөрөө DB-ээс олж ажиллуулна (job товлох шаардлагагүй)
     return Map.of("ok", true);
@@ -244,7 +278,11 @@ public class AuctionsService {
                 out.put("payDeadline", deadline.toString());
               }
               // Хожигдсон оролцогчдод кредит — ижил транзакцид, нэг л удаа (status guard + unique индекс)
-              out.put("credits", credit.awardForAuction(auctionId, winner));
+              List<CreditService.Earned> earned = credit.awardForAuction(auctionId, winner);
+              out.put("credits", earned);
+              // Барааны эзэнд олгох дүнгийн тооцоо (seller_id-тэй дуудлагад) — ижил транзакцид, idempotent
+              long creditSum = earned.stream().mapToLong(CreditService.Earned::amountMnt).sum();
+              settlements.createOnFinalize(auctionId, winner != null, creditSum);
               return out;
             });
     if (outcome == null) return;
@@ -280,24 +318,32 @@ public class AuctionsService {
    * ижил транзакцид wallet-д буцаана (idempotent: pending -> expired нэг удаа + released unique).
    */
   public void expireOrders() {
+    List<SettlementService.Notice> notices = new java.util.ArrayList<>();
     List<Map<String, Object>> expired =
         tx.execute(
             s -> {
+              notices.clear(); // tx дахин оролдвол давхардахгүй
               List<Map<String, Object>> list =
                   db.sql(
                           "UPDATE orders SET status = 'expired', updated_at = now()"
                               + " WHERE status = 'pending' AND pay_deadline <= now()"
-                              + " RETURNING id, winner_id, credit_applied")
+                              + " RETURNING id, auction_id, winner_id, credit_applied, prize_place")
                       .query(rows.camel())
                       .list();
               List<Map<String, Object>> released = new java.util.ArrayList<>();
               for (Map<String, Object> o : list) {
                 int applied = ((Number) o.get("creditApplied")).intValue();
                 if (credit.release((String) o.get("id"), (String) o.get("winnerId"), applied) > 0) released.add(o);
+                // Ялагч төлөөгүй: барааны эзний олгох дүн (F = 0) эцэслэгдэнэ
+                if (o.get("prizePlace") == null) {
+                  SettlementService.Notice n = settlements.onOrderExpired((String) o.get("auctionId"));
+                  if (n != null) notices.add(n);
+                }
               }
               for (Map<String, Object> o : list) log.info("Order {} expired (төлбөр хийгдээгүй)", o.get("id"));
               return released;
             });
+    for (SettlementService.Notice n : notices) settlements.notifySeller(n);
     if (expired == null) return;
     for (Map<String, Object> o : expired) {
       String userId = (String) o.get("winnerId");

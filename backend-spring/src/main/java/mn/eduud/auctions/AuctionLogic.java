@@ -23,6 +23,8 @@ public final class AuctionLogic {
     public Instant hardCloseAt;
     public String lastBidderId;
     public int bidCount;
+    /** Барааны эзэн (дуудлагыг үүсгэсэн хүсэлтийн эзэн); legacy дуудлагад null. */
+    public String sellerId;
     /** Раундын хуваарь; null бол soft-close дүрэм. */
     public List<Round> rounds;
   }
@@ -32,6 +34,7 @@ public final class AuctionLogic {
     NOT_STARTED("Дуудлага худалдаа хараахан эхлээгүй байна."),
     ALREADY_ENDED("Дуудлага худалдаа дууссан байна."),
     NO_TOKENS("Token хүрэлцэхгүй байна. Дансаа цэнэглэнэ үү."),
+    OWN_AUCTION("Өөрийн бараанд санал өгөх боломжгүй"),
     NOT_FOUND("Дуудлага худалдаа олдсонгүй");
 
     public final String message;
@@ -46,6 +49,8 @@ public final class AuctionLogic {
     if (!"live".equals(a.status)) return Rejection.NOT_LIVE;
     if (now.isBefore(a.startsAt)) return Rejection.NOT_STARTED;
     if (!now.isBefore(a.endsAt)) return Rejection.ALREADY_ENDED;
+    // Барааны эзэн өөрийн дуудлагад санал өгөхгүй (хуурамч санал / shill bidding-ээс сэргийлнэ)
+    if (a.sellerId != null && a.sellerId.equals(userId)) return Rejection.OWN_AUCTION;
     // Тэргүүлж буй хэрэглэгч дахин санал илгээж болно (1 эрх зарцуулна).
     return null;
   }
@@ -103,6 +108,7 @@ public final class AuctionLogic {
     s.hardCloseAt = (Instant) r.get("hardCloseAt");
     s.lastBidderId = (String) r.get("lastBidderId");
     s.bidCount = intOf(r.get("bidCount"));
+    s.sellerId = (String) r.get("sellerId");
     s.rounds = AuctionRounds.parse((String) r.get("rounds"));
     return s;
   }

@@ -126,4 +126,51 @@ class AuctionLogicEdgeTest {
     // Assert: now + 0 нь endsAt-ээс хойно тул now буцна, endsAt-ээс богино болохгүй
     assertThat(result).isAfterOrEqualTo(s.endsAt);
   }
+
+  // ---- Барааны эзний өөрийн дуудлага ----
+
+  @Test
+  void validateBid_sellerBidsOwnAuction_isRejectedAsOwnAuction() {
+    Snapshot s = live(T0.plusSeconds(600));
+    s.sellerId = "seller";
+
+    assertThat(AuctionLogic.validateBid(s, "seller", T0)).isEqualTo(Rejection.OWN_AUCTION);
+    assertThat(Rejection.OWN_AUCTION.message).isEqualTo("Өөрийн бараанд санал өгөх боломжгүй");
+  }
+
+  @Test
+  void validateBid_otherUserOnSellerAuction_isAccepted() {
+    Snapshot s = live(T0.plusSeconds(600));
+    s.sellerId = "seller";
+
+    assertThat(AuctionLogic.validateBid(s, "u2", T0)).isNull();
+  }
+
+  @Test
+  void validateBid_legacyAuctionWithoutSeller_isAccepted() {
+    Snapshot s = live(T0.plusSeconds(600));
+    s.sellerId = null;
+
+    assertThat(AuctionLogic.validateBid(s, "u1", T0)).isNull();
+  }
+
+  @Test
+  void validateBid_notLiveTakesPrecedenceOverOwnAuction() {
+    Snapshot s = live(T0.plusSeconds(600));
+    s.sellerId = "seller";
+    s.status = "scheduled";
+
+    assertThat(AuctionLogic.validateBid(s, "seller", T0)).isEqualTo(Rejection.NOT_LIVE);
+  }
+
+  @Test
+  void fromRow_readsSellerId() {
+    java.util.Map<String, Object> row = new java.util.HashMap<>();
+    row.put("status", "live");
+    row.put("startsAt", T0);
+    row.put("endsAt", T0.plusSeconds(60));
+    row.put("sellerId", "seller");
+
+    assertThat(AuctionLogic.fromRow(row).sellerId).isEqualTo("seller");
+  }
 }

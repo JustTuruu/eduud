@@ -63,6 +63,7 @@ public class StatsController {
     out.put("feedback", Map.of("open", count("SELECT count(*) FROM feedback WHERE status = 'open'")));
     out.put("pipeline", pipeline());
     out.put("topAuctions", topAuctions(ago24h));
+    out.put("settlements", settlements(periodStart));
     return out;
   }
 
@@ -170,9 +171,35 @@ public class StatsController {
     return db.sql(
             "SELECT count(*) FILTER (WHERE status = 'pending') AS pending,"
                 + " count(*) FILTER (WHERE status = 'reviewing') AS reviewing,"
-                + " count(*) FILTER (WHERE status = 'info_requested') AS info_requested FROM auction_requests")
+                + " count(*) FILTER (WHERE status = 'info_requested') AS info_requested,"
+                + " count(*) FILTER (WHERE status = 'awaiting_confirmation') AS awaiting_confirmation FROM auction_requests")
         .query(rows.camel())
         .single();
+  }
+
+  /**
+   * Орлогын загварын нийлбэр (тухайн хугацаанд хаагдсан дуудлагууд): барааны эзэнд олгох дүн
+   * (ready + paid), платформын цэвэр орлогын ТААМАГЛАЛ (RevenueRules.platformNet), олгосон кредит,
+   * мөн одоогийн кредитийн өр төлбөр (бүх wallet-ийн credit_mnt-ийн нийлбэр, хугацаанаас үл хамаарна).
+   */
+  private Map<String, Object> settlements(Instant periodStart) {
+    Map<String, Object> out =
+        new LinkedHashMap<>(
+            db.sql(
+                    "SELECT"
+                        + " coalesce(sum(seller_payout_mnt) FILTER (WHERE payout_status IN ('ready', 'paid')), 0) AS seller_payouts_mnt,"
+                        + " coalesce(sum(seller_payout_mnt) FILTER (WHERE payout_status = 'paid'), 0) AS seller_paid_mnt,"
+                        + " coalesce(sum(seller_payout_mnt) FILTER (WHERE payout_status = 'ready'), 0) AS seller_ready_mnt,"
+                        + " coalesce(sum(platform_net_mnt) FILTER (WHERE payout_status IN ('ready', 'paid')), 0) AS platform_net_mnt,"
+                        + " coalesce(sum(credit_issued_mnt), 0) AS credit_issued_mnt,"
+                        + " count(*) FILTER (WHERE payout_status = 'awaiting_buyer') AS awaiting_buyer,"
+                        + " count(*) FILTER (WHERE payout_status = 'ready') AS ready_count"
+                        + " FROM auction_settlements WHERE created_at >= ?")
+                .param(Rows.ts(periodStart))
+                .query(rows.camel())
+                .single());
+    out.put("creditLiabilityMnt", db.sql("SELECT coalesce(sum(credit_mnt), 0) FROM wallets").query(Long.class).single());
+    return out;
   }
 
   private Map<String, Object> pipeline() {

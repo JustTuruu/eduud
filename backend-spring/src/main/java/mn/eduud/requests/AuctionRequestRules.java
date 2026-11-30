@@ -1,5 +1,6 @@
 package mn.eduud.requests;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import mn.eduud.common.ApiException;
@@ -15,7 +16,17 @@ public final class AuctionRequestRules {
 
   public static final List<String> DECISION_STATUSES = List.of("reviewing", "approved", "rejected", "info_requested");
   public static final List<String> ALL_STATUSES =
-      List.of("draft", "pending", "reviewing", "info_requested", "approved", "rejected", "cancelled");
+      List.of(
+          "draft",
+          "pending",
+          "reviewing",
+          "info_requested",
+          "approved",
+          "rejected",
+          "cancelled",
+          "awaiting_confirmation",
+          "confirmed",
+          "declined");
 
   private static final Set<String> EDITABLE = Set.of("draft", "info_requested");
   private static final Set<String> CANCELLABLE = Set.of("draft", "pending", "info_requested");
@@ -93,6 +104,62 @@ public final class AuctionRequestRules {
   /** Засварлаж илгээхэд шинэ төлөв: submit бол pending, үгүй бол хэвээр. */
   public static String statusAfterEdit(String current, boolean submit) {
     return submit ? "pending" : current;
+  }
+
+  // ---------- Барааны эзний зөвшөөрөл (SD-08 «Хүсэлт илгээгчийн зөвшөөрөл») ----------
+
+  public static final int OWNER_NOTE_MAX = 500;
+
+  /** Админ нөхцөлийг эзэнд илгээж болох эсэх: зөвхөн approved (засвар хүссэний дараа ч approved-д буцна). */
+  public static boolean canSendTerms(String status) {
+    return "approved".equals(status);
+  }
+
+  /** Эзэн нөхцөлийг зөвшөөрч болох эсэх: awaiting_confirmation ба хугацаа дуусаагүй. */
+  public static boolean canAcceptTerms(String status, Instant deadline, Instant now) {
+    return "awaiting_confirmation".equals(status) && !isTermsExpired(deadline, now);
+  }
+
+  /** Эзэн татгалзах боломжтой эсэх: зөвхөн хариу хүлээж буй төлөвт. */
+  public static boolean canDeclineTerms(String status) {
+    return "awaiting_confirmation".equals(status);
+  }
+
+  /** Эзэн засвар хүсэх боломжтой эсэх: зөвхөн хариу хүлээж буй төлөвт. */
+  public static boolean canReviseTerms(String status) {
+    return "awaiting_confirmation".equals(status);
+  }
+
+  /** Хариу өгөх хугацаа дууссан эсэх (deadline байхгүй бол дуусаагүй гэж үзнэ). */
+  public static boolean isTermsExpired(Instant deadline, Instant now) {
+    return deadline != null && !now.isBefore(deadline);
+  }
+
+  /** Дуудлагыг нийтлэх боломжтой эсэх: хүсэлт заавал confirmed. (Хүсэлтгүй legacy дуудлагад хамаарахгүй.) */
+  public static boolean canPublishAuction(String requestStatus) {
+    return "confirmed".equals(requestStatus);
+  }
+
+  /** Эзний хариуг хүлээж байх үед админ draft дуудлагыг засахыг хориглоно. */
+  public static boolean canAdminEditAuction(String requestStatus) {
+    return !"awaiting_confirmation".equals(requestStatus);
+  }
+
+  /** Зөвшөөрсөн нөхцөл өөрчлөгдвөл (confirmed) хүсэлт approved болж, нөхцөлийг дахин илгээх ёстой. */
+  public static boolean resetsConfirmation(String requestStatus, boolean termsChanged) {
+    return termsChanged && "confirmed".equals(requestStatus);
+  }
+
+  /** Эзний татгалзах шалтгаан (заавал биш) / засварын тэмдэглэл: тайрч, уртыг шалгана. */
+  public static String validateOwnerNote(String note, boolean required) {
+    String n = clean(note);
+    if (n == null && required) {
+      throw ApiException.badRequest("Тэмдэглэл бичнэ үү.");
+    }
+    if (n != null && n.length() > OWNER_NOTE_MAX) {
+      throw ApiException.badRequest("Тэмдэглэл " + OWNER_NOTE_MAX + " тэмдэгтээс хэтэрч болохгүй.");
+    }
+    return n;
   }
 
   /** Админы шийдвэрийн шалгалт: төлөв зөвшөөрөгдсөн эсэх, татгалзах / мэдээлэл шаардах үед тэмдэглэл заавал. */

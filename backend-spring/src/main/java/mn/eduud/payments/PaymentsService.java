@@ -5,6 +5,7 @@ import mn.eduud.common.ApiException;
 import mn.eduud.common.Ids;
 import mn.eduud.common.Rows;
 import mn.eduud.realtime.RealtimeGateway;
+import mn.eduud.settlements.SettlementService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -25,13 +26,21 @@ public class PaymentsService {
   private final TransactionTemplate tx;
   private final WireService wire;
   private final RealtimeGateway realtime;
+  private final SettlementService settlements;
 
-  public PaymentsService(JdbcClient db, Rows rows, TransactionTemplate tx, WireService wire, RealtimeGateway realtime) {
+  public PaymentsService(
+      JdbcClient db,
+      Rows rows,
+      TransactionTemplate tx,
+      WireService wire,
+      RealtimeGateway realtime,
+      SettlementService settlements) {
     this.db = db;
     this.rows = rows;
     this.tx = tx;
     this.wire = wire;
     this.realtime = realtime;
+    this.settlements = settlements;
   }
 
   public Map<String, Object> settleByInvoiceId(String wireInvoiceId, Object rawWebhook) {
@@ -44,7 +53,8 @@ public class PaymentsService {
     return settle(paymentId, rawWebhook);
   }
 
-  private record Settled(String userId, String kind, String orderId, Integer newBalance) {}
+  private record Settled(
+      String userId, String kind, String orderId, Integer newBalance, SettlementService.Notice payout) {}
 
   public Map<String, Object> settle(String paymentId, Object rawWebhook) {
     Settled result =
@@ -86,13 +96,16 @@ public class PaymentsService {
                             + " VALUES (?, ?, ?, 'purchase', ?, ?)")
                     .params(Ids.uuid(), userId, t, paymentId, t + " token цэнэглэлт")
                     .update();
-                return new Settled(userId, kind, null, balance);
+                return new Settled(userId, kind, null, balance, null);
               }
               String orderId = (String) p.get("orderId");
               if ("order".equals(kind) && orderId != null) {
                 db.sql("UPDATE orders SET status = 'paid', updated_at = now() WHERE id = ?").param(orderId).update();
+                // Ялагч төлсөн: барааны эзний олгох дүнг F = эцсийн үнээр эцэслэнэ (idempotent, 0₮ кредит замд ч)
+                SettlementService.Notice payout = settlements.onOrderPaid(orderId);
+                return new Settled(userId, kind, orderId, null, payout);
               }
-              return new Settled(userId, kind, orderId, null);
+              return new Settled(userId, kind, orderId, null, null);
             });
 
     if (result != null) {
@@ -103,6 +116,7 @@ public class PaymentsService {
         m.put("orderId", result.orderId());
         realtime.emitToUser(result.userId(), "order_paid", m);
       }
+      settlements.notifySeller(result.payout());
       log.info("Payment {} settled ({})", paymentId, result.kind());
     }
     return Map.of("ok", true);
