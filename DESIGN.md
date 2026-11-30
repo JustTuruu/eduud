@@ -293,6 +293,14 @@ A square 20px-radius artwork, then 8px, a 14px title (one line, ellipsis), then 
 ### Ambient backdrop (signature)
 A canvas base painted with three radial blobs (alpha 0.62 / 0.42 / 0.40, mixed 80% toward the image colour). The blobs drift on a 40s loop and are covered by a top-to-bottom canvas scrim (10% to 72%). Colours come from the active image via ColorScheme.fromImageProvider, or from a deterministic seed when there is no image. Under reduced motion the drift stops and colour changes happen instantly.
 
+## Content Rules
+
+**The Fewer Words Rule (Цөөн үг).** A card or section gets a short title (2-5 words) plus at most ONE short supporting line (about 8 words or fewer), or none. No paragraphs, no step sequences written as sentences with arrows, no repeated disclaimers. Helper text under a field exists only for errors or a truly necessary hint. Help and legal pages are Read surfaces and may keep moderate paragraphs, trimmed of redundancy.
+
+**The Icon Actions Rule (Icon үйлдэл).** Save and confirm actions that are not the screen's single main CTA are a check icon (`LucideIcons.check`) inside the glass `AppIconButton`, tooltip "Хадгалах", jade accent; muted and inactive when disabled or invalid, a small spinner inside the circle while saving. Sheet headers read "< | Title | check". Back/cancel is a chevron-left, edit is a pencil, delete is a trash can. Text buttons are kept only for the screen's one primary CTA (e.g. "Санал өгөх", "Хүсэлт илгээх", "Төлөх", "Эрх авах", "Зөвшөөрөх") and for the confirm buttons of destructive dialogs.
+
+**The Balance Rule (Тэнцвэр).** Never put a narrow fixed-width button against one side of a card. A primary CTA inside a card is full-width; in a row layout it is a balanced trailing control (e.g. a glass icon button) vertically centred.
+
 ## Do's and Don'ts
 
 ### Do:

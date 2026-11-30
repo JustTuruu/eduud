@@ -27,8 +27,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Оролцохын өмнө'), findsOneWidget);
-    expect(find.textContaining('Үнэ илгээх бүрт 1 эрх зарцуулагдана'),
-        findsOneWidget);
+    expect(find.textContaining('Санал бүр 1 эрх зарцуулна'), findsOneWidget);
     expect(find.textContaining('+1…+5₮'), findsOneWidget);
     // Идэвхгүй үед товч дарагдахгүй
     await tester.tap(find.text('Оролцох'));

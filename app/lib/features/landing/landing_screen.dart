@@ -139,7 +139,7 @@ class _Hero extends StatelessWidget {
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: Text(
-            'Хамгийн сүүлд оролцсон хүн барааг эцсийн үнээр авна.',
+            'Сүүлийн оролцогч барааг авна.',
             textAlign: ta,
             style: TextStyle(
                 fontSize: wide ? 21 : 17, height: 1.4, color: AppColors.muted),
@@ -275,21 +275,9 @@ class _HowItWorks extends StatelessWidget {
   final bool wide;
 
   static const _steps = [
-    (
-      CupertinoIcons.person_crop_circle,
-      'Бүртгүүлнэ',
-      'Утасны дугаараараа минутанд бүртгүүлнэ.'
-    ),
-    (
-      CupertinoIcons.hand_raised_fill,
-      'Оролцоно',
-      'Үнэ илгээх бүрт 1 эрх зарцуулж, үнийг нэмнэ.'
-    ),
-    (
-      CupertinoIcons.gift_fill,
-      'Бараагаа авна',
-      'Хамгийн сүүлд оролцсон хүн яллаа.'
-    ),
+    (CupertinoIcons.person_crop_circle, 'Бүртгүүлнэ', 'Утасны дугаараар'),
+    (CupertinoIcons.hand_raised_fill, 'Оролцоно', 'Санал бүр 1 эрх'),
+    (CupertinoIcons.gift_fill, 'Бараагаа авна', 'Сүүлийн санал ялна'),
   ];
 
   @override
@@ -355,7 +343,7 @@ class _SellSection extends StatelessWidget {
         crossAxisAlignment:
             wide ? CrossAxisAlignment.center : CrossAxisAlignment.start,
         children: [
-          Text('Та ч бараагаа E-Duud-аар зарна',
+          Text('Бараагаа зар',
               textAlign: ta,
               style: TextStyle(
                   fontSize: wide ? 36 : 26,
@@ -364,9 +352,7 @@ class _SellSection extends StatelessWidget {
                   color: AppColors.ink)),
           const SizedBox(height: 12),
           Text(
-            'Хүсэлт илгээ → зохион байгуулагч хянана → нөхцөлөө зөвшөөр → '
-            'дуудлага зарлагдана → дууссаны дараа төлбөрөө авна. '
-            'Нөхцөл, олгох дүнг зохион байгуулагчтай тохиролцоно.',
+            'Бид хянаад зарлана',
             textAlign: ta,
             style: TextStyle(
                 fontSize: wide ? 18 : 16, height: 1.45, color: AppColors.muted),
@@ -375,14 +361,14 @@ class _SellSection extends StatelessWidget {
           SizedBox(
             width: wide ? 240 : null,
             child: PrimaryButton(
-              label: 'Бараа оруулах хүсэлт',
+              label: 'Хүсэлт илгээх',
               onPressed: () => context.push('/auth/register?next=/requests'),
             ),
           ),
           const SizedBox(height: 8),
           TextButton(
             onPressed: () => context.push('/auth/login?next=/requests'),
-            child: const Text('Бүртгэлтэй бол нэвтрэх'),
+            child: const Text('Нэвтрэх'),
           ),
         ],
       ),

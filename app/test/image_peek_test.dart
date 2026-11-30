@@ -4,6 +4,7 @@ import 'package:eduud/features/auction/image_peek.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -106,5 +107,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('peek-dot-0')), findsNothing);
     expect(find.textContaining(' / '), findsNothing);
+  });
+
+  testWidgets('«Дараах» / «Өмнөх» товч, ←/→ ба Esc', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.dark,
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () => showImagePeek(context,
+                images: const ['http://x/a.png', 'http://x/b.png'],
+                providerFor: _mem),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    PagerArrows arrows() => tester.widget(find.byType(PagerArrows));
+    expect(arrows().index, 0);
+    await tester.tap(find.byTooltip('Дараах'));
+    await tester.pumpAndSettle();
+    expect(arrows().index, 1);
+    await tester.tap(find.byTooltip('Өмнөх'));
+    await tester.pumpAndSettle();
+    expect(arrows().index, 0);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(arrows().index, 1);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(InteractiveViewer), findsNothing);
   });
 }

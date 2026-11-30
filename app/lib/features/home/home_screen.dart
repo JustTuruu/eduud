@@ -1073,49 +1073,55 @@ class _SellCta extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 28, 20, 0),
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: AppColors.accent.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          border: Border.all(color: AppColors.accent.withValues(alpha: 0.2)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(children: [
-              Icon(LucideIcons.packagePlus, size: 22, color: AppColors.accent),
-              const SizedBox(width: 10),
+      child: Semantics(
+        button: true,
+        label: 'Бараагаа зар',
+        child: AnimatedPressable(
+          onPressed: onSend,
+          scale: 0.985,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+            decoration: BoxDecoration(
+              color: AppColors.accent.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              border:
+                  Border.all(color: AppColors.accent.withValues(alpha: 0.2)),
+            ),
+            child: Row(children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.accent.withValues(alpha: 0.14),
+                ),
+                child: Icon(LucideIcons.packagePlus,
+                    size: 22, color: AppColors.accent),
+              ),
+              const SizedBox(width: 14),
               Expanded(
-                child: Text('Бараагаа дуудлага худалдаанд оруулаарай',
-                    style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        height: 1.25,
-                        color: AppColors.ink)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Бараагаа зар',
+                        style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.ink)),
+                    const SizedBox(height: 2),
+                    Text('Бид хянаад зарлана',
+                        style: TextStyle(fontSize: 14, color: AppColors.muted)),
+                  ],
+                ),
+              ),
+              AppIconButton(
+                icon: LucideIcons.plus,
+                tooltip: 'Хүсэлт илгээх',
+                color: AppColors.accent,
+                onPressed: onSend,
               ),
             ]),
-            const SizedBox(height: 8),
-            Text(
-              'Хүсэлт илгээ → зохион байгуулагч хянана → нөхцөлөө зөвшөөр → дуудлага зарлагдана',
-              style:
-                  TextStyle(fontSize: 14, height: 1.4, color: AppColors.muted),
-            ),
-            const SizedBox(height: 4),
-            Text('Нөхцөл, олгох дүнг зохион байгуулагчтай тохиролцоно.',
-                style: TextStyle(
-                    fontSize: 12, height: 1.4, color: AppColors.muted)),
-            const SizedBox(height: 14),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: SizedBox(
-                  width: 180,
-                  child: PrimaryButton(
-                      label: 'Хүсэлт илгээх',
-                      minHeight: 44,
-                      onPressed: onSend)),
-            ),
-          ],
+          ),
         ),
       ),
     );

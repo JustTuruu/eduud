@@ -59,8 +59,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
         await ref.read(authProvider.notifier).refreshProfile();
         ref.invalidate(walletTxProvider);
         if (mounted) {
-          showTopToast(context, 'Цэнэглэлт амжилттай. Эрх нэмэгдлээ.',
-              kind: TopToastKind.success);
+          showTopToast(context, 'Эрх нэмэгдлээ', kind: TopToastKind.success);
         }
       }
     } catch (e) {
@@ -131,8 +130,6 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                               child: const EmptyState(
                                 icon: LucideIcons.receipt,
                                 title: 'Гүйлгээ алга',
-                                subtitle:
-                                    'Эрх цэнэглэсний дараа энд харагдана.',
                               ),
                             ),
                           ])
@@ -181,24 +178,16 @@ class _Balance extends StatelessWidget {
           Text('$balance эрх', style: AppTheme.price(size: 34)),
           if (bonus > 0) ...[
             const SizedBox(height: 2),
-            Text('үүнээс $bonus урамшууллын',
+            Text('$bonus урамшуулал',
                 style: TextStyle(fontSize: 13, color: AppColors.inkSoft)),
           ],
-          const SizedBox(height: 6),
-          Text(
-              'Үнэ илгээх бүрт 1 эрх зарцуулагдана. Урамшууллын эрх түрүүлж зарцуулагдана.',
-              style: TextStyle(fontSize: 13, color: AppColors.muted)),
           const SizedBox(height: 14),
           Container(height: 0.5, color: AppColors.borderHi),
           const SizedBox(height: 14),
-          Text('Худалдан авалтын кредит',
+          Text('Кредит',
               style: TextStyle(fontSize: 13, color: AppColors.muted)),
           const SizedBox(height: 4),
           Text(formatMnt(creditMnt), style: AppTheme.price(size: 26)),
-          const SizedBox(height: 6),
-          Text(
-              'Хожигдсон дуудлагад зарцуулсан эрх тань кредит болж, дараагийн хожлын төлбөрөөс хасагдана',
-              style: TextStyle(fontSize: 13, color: AppColors.muted)),
         ],
       ),
     );

@@ -49,8 +49,7 @@ void main() {
       expect(estimateText(c), startsWith('Ангиллын дундаж'));
     });
     test('ил тод байдлын мөр', () {
-      expect(bidSpendText(100, 650),
-          'Нийт 100 санал · оролцогчид нийт ≈ 65,000₮ зарцуулсан');
+      expect(bidSpendText(100, 650), '100 санал · ≈ 65,000₮');
       expect(bidSpendText(100, null), isNull);
       expect(bidSpendText(0, 650), isNull);
     });
@@ -74,9 +73,8 @@ void main() {
       expect(requestTone('declined'), StatusTone.danger);
       expect(requestTone('awaiting_confirmation'), StatusTone.warn);
       expect(settlementTone('paid'), StatusTone.success);
-      expect(settlementStatusLabel('awaiting_buyer'),
-          'Ялагчийн төлбөрийг хүлээж байна');
-      expect(settlementStatusLabel('ready'), 'Танд шилжүүлэхэд бэлэн');
+      expect(settlementStatusLabel('awaiting_buyer'), 'Ялагчийг хүлээж байна');
+      expect(settlementStatusLabel('ready'), 'Шилжүүлэхэд бэлэн');
     });
     test('stepper-ийн алхам', () {
       int? step(String s, [Map<String, dynamic>? a]) =>
@@ -220,7 +218,7 @@ void main() {
       expect(
           requestBadgeLabel(req('confirmed',
               auctionStatus: 'ended', settle: 'awaiting_buyer')),
-          'Ялагчийн төлбөр хүлээж буй');
+          'Төлбөр хүлээж буй');
       expect(
           requestBadgeLabel(
               req('confirmed', auctionStatus: 'ended', settle: 'ready')),
@@ -259,12 +257,11 @@ void main() {
     test('хүссэн үнэд хүрэх саналын тоо', () {
       // 1 000 000 / (40·650/100 + 100) = 1 000 000 / 360 → 2778
       final r = req('awaiting_confirmation', auctionStatus: 'draft');
-      expect(desiredPriceText(r, r.auction!),
-          'Таны хүссэн 1,000,000₮-д хүрэхэд ≈ 2,778 санал хэрэгтэй');
+      expect(desiredPriceText(r, r.auction!), 'Хүссэн дүнд: ≈ 2,778 санал');
       final none =
           req('awaiting_confirmation', auctionStatus: 'draft', price: 0);
       expect(desiredPriceText(none, none.auction!), isNull);
-      expect(agreedShareText(40, 650), 'Санал бүрээс танд 40% × 650₮ = 260₮');
+      expect(agreedShareText(40, 650), 'Танд: 40% × 650₮ = 260₮/санал');
     });
   });
 }

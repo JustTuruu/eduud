@@ -146,10 +146,36 @@ class _AvatarPickerState extends State<AvatarPicker> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Аватар сонгох',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 20),
+          Row(
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: AppIconButton(
+                    icon: LucideIcons.chevronLeft,
+                    tooltip: 'Болих',
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ),
+              ),
+              Text('Аватар сонгох',
+                  style: Theme.of(context).textTheme.titleMedium),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: AppIconButton(
+                    icon: LucideIcons.check,
+                    tooltip: 'Хадгалах',
+                    color: AppColors.accent,
+                    onPressed: _selected == null || _selected == widget.current
+                        ? null
+                        : () => Navigator.pop(context, _selected),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
           Center(
             child: AnimatedSwitcher(
               duration: reducedMotion(context) ? Duration.zero : AppMotion.base,
@@ -172,13 +198,6 @@ class _AvatarPickerState extends State<AvatarPicker> {
             children: [
               for (final p in avatarPresets) _swatch(p),
             ],
-          ),
-          const SizedBox(height: 26),
-          PrimaryButton(
-            label: 'Хадгалах',
-            onPressed: _selected == null || _selected == widget.current
-                ? null
-                : () => Navigator.pop(context, _selected),
           ),
         ],
       ),

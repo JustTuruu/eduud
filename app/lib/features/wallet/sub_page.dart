@@ -46,6 +46,7 @@ class GroupSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final muted = Theme.of(context).textTheme.bodySmall;
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (title != null)
@@ -61,7 +62,7 @@ class GroupSection extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadius.card),
           child: Container(
             color: AppColors.surface,
-            child: Column(children: [
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
               for (var i = 0; i < children.length; i++) ...[
                 if (i > 0)
                   Padding(

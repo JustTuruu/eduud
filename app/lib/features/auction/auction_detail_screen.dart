@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' show FontFeature, ImageFilter;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -397,7 +398,7 @@ class _OwnAuctionNotice extends StatelessWidget {
         Icon(LucideIcons.info, size: 18, color: AppColors.muted),
         const SizedBox(width: 10),
         Expanded(
-          child: Text('Энэ таны бараа — та санал өгөх боломжгүй',
+          child: Text('Таны бараа',
               style: TextStyle(fontSize: 14, color: AppColors.ink)),
         ),
       ]),
@@ -550,10 +551,19 @@ class _Gallery extends StatefulWidget {
 
 class _GalleryState extends State<_Gallery> {
   int _index = 0;
+  final PageController _pages = PageController();
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final images = widget.images;
+    final showArrows =
+        images.length > 1 && (kIsWeb || Breakpoints.isWide(context));
     final placeholder = ArtPlaceholder(seed: widget.auctionId, iconSize: 64);
     return Column(
       children: [
@@ -565,25 +575,34 @@ class _GalleryState extends State<_Gallery> {
             aspectRatio: 1,
             child: images.isEmpty
                 ? placeholder
-                : PageView.builder(
-                    itemCount: images.length,
-                    onPageChanged: (i) => setState(() => _index = i),
-                    itemBuilder: (context, i) => GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () =>
-                          showImagePeek(context, images: images, initial: i),
-                      child: Image.network(
-                        images[i],
-                        fit: BoxFit.cover,
-                        width: double.infinity,
-                        height: double.infinity,
-                        semanticLabel: 'Зураг ${i + 1}',
-                        loadingBuilder: (context, child, progress) =>
-                            progress == null ? child : placeholder,
-                        errorBuilder: (_, __, ___) => placeholder,
+                : Stack(children: [
+                    Positioned.fill(
+                        child: PageView.builder(
+                      controller: _pages,
+                      itemCount: images.length,
+                      onPageChanged: (i) => setState(() => _index = i),
+                      itemBuilder: (context, i) => GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () =>
+                            showImagePeek(context, images: images, initial: i),
+                        child: Image.network(
+                          images[i],
+                          fit: BoxFit.cover,
+                          width: double.infinity,
+                          height: double.infinity,
+                          semanticLabel: 'Зураг ${i + 1}',
+                          loadingBuilder: (context, child, progress) =>
+                              progress == null ? child : placeholder,
+                          errorBuilder: (_, __, ___) => placeholder,
+                        ),
                       ),
-                    ),
-                  ),
+                    )),
+                    if (showArrows)
+                      PagerArrows(
+                          controller: _pages,
+                          index: _index,
+                          count: images.length),
+                  ]),
           ),
         ),
         if (images.length > 1) ...[
@@ -926,7 +945,7 @@ class TimingCardState extends State<TimingCard> {
                       leftValue,
                       if (waitingFirst) ...[
                         const SizedBox(height: 4),
-                        _small('Анхны үнэ ирмэгц эхэлнэ'),
+                        _small('Санал хүлээж байна'),
                       ],
                     ],
                   ),
@@ -993,8 +1012,7 @@ class _CreditEarnedLine extends ConsumerWidget {
         Icon(LucideIcons.wallet, size: 16, color: AppColors.accent),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(
-              'Зарцуулсан ${c.paidTokens} эрх → ${formatMnt(c.creditMnt)} кредит болсон',
+          child: Text('${c.paidTokens} эрх → ${formatMnt(c.creditMnt)} кредит',
               style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,

@@ -34,7 +34,8 @@ class ProfileScreen extends ConsumerWidget {
         0;
 
     final wide = Breakpoints.isWide(context);
-    final header = _Header(user: user, onEdit: () => _editMenu(context, ref, user));
+    final header =
+        _Header(user: user, onEdit: () => _editMenu(context, ref, user));
     final wallet = _WalletCard(user: user);
     final groups = _Groups(
       user: user,
@@ -190,9 +191,6 @@ class ProfileScreen extends ConsumerWidget {
                     fontSize: 22,
                     fontWeight: FontWeight.w700,
                     color: AppColors.ink)),
-            const SizedBox(height: 8),
-            Text('Дахин орохдоо нэвтэрнэ.',
-                style: TextStyle(fontSize: 14, color: AppColors.inkSoft)),
             const SizedBox(height: 22),
             PrimaryButton(
               label: 'Гарах',
@@ -344,7 +342,7 @@ class _WalletCard extends StatelessWidget {
               ),
               if (user.bonusTokens > 0) ...[
                 const SizedBox(height: 4),
-                Text('үүнээс ${user.bonusTokens} урамшууллын',
+                Text('${user.bonusTokens} урамшуулал',
                     style: TextStyle(fontSize: 13, color: AppColors.muted)),
               ],
               const SizedBox(height: 16),
@@ -352,9 +350,8 @@ class _WalletCard extends StatelessWidget {
               const SizedBox(height: 12),
               Row(children: [
                 Expanded(
-                  child: Text('Худалдан авалтын кредит',
-                      style:
-                          TextStyle(fontSize: 14, color: AppColors.inkSoft)),
+                  child: Text('Кредит',
+                      style: TextStyle(fontSize: 14, color: AppColors.inkSoft)),
                 ),
                 Text(formatMnt(user.creditMnt),
                     style: TextStyle(
@@ -364,11 +361,6 @@ class _WalletCard extends StatelessWidget {
                       fontFeatures: const [FontFeature.tabularFigures()],
                     )),
               ]),
-              if (user.creditMnt > 0) ...[
-                const SizedBox(height: 4),
-                Text('Дараагийн хожлын төлбөрөөс хасагдана.',
-                    style: TextStyle(fontSize: 13, color: AppColors.muted)),
-              ],
               const SizedBox(height: 16),
               PrimaryButton(
                 label: 'Эрх авах',
@@ -605,21 +597,12 @@ class _EditNameSheetState extends State<_EditNameSheet> {
                 Expanded(
                   child: Align(
                     alignment: Alignment.centerRight,
-                    child: TextButton(
+                    child: AppIconButton(
+                      icon: LucideIcons.check,
+                      tooltip: 'Хадгалах',
+                      color: AppColors.accent,
+                      loading: _loading,
                       onPressed: _canSave ? _save : null,
-                      child: _loading
-                          ? SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: AppColors.accent))
-                          : Text('Хадгалах',
-                              style: TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w700,
-                                  color: _canSave
-                                      ? AppColors.accent
-                                      : AppColors.muted)),
                     ),
                   ),
                 ),
@@ -675,7 +658,7 @@ class _EditNameSheetState extends State<_EditNameSheet> {
                 children: [
                   Expanded(
                     child: Text(
-                      error ?? 'Таны нэр бусад оролцогчдод харагдана.',
+                      error ?? '',
                       style: TextStyle(
                           fontSize: 13,
                           height: 1.35,
@@ -726,7 +709,15 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
     super.dispose();
   }
 
+  /// ✓ идэвхтэй эсэх: гурван талбар бөглөгдсөн, хадгалж байгаа биш.
+  bool get _canSave =>
+      !_loading &&
+      _current.text.isNotEmpty &&
+      _next.text.isNotEmpty &&
+      _confirm.text.isNotEmpty;
+
   Future<void> _save() async {
+    if (!_canSave) return;
     final currentError =
         _current.text.isEmpty ? 'Одоогийн нууц үгээ бичнэ үү' : null;
     final nextError = Validators.password(_next.text);
@@ -770,12 +761,38 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Нууц үг солих',
-              style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.ink)),
-          const SizedBox(height: 20),
+          Row(
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: AppIconButton(
+                    icon: LucideIcons.chevronLeft,
+                    tooltip: 'Болих',
+                    onPressed: _loading ? null : () => Navigator.pop(context),
+                  ),
+                ),
+              ),
+              Text('Нууц үг солих',
+                  style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.ink)),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: AppIconButton(
+                    icon: LucideIcons.check,
+                    tooltip: 'Хадгалах',
+                    color: AppColors.accent,
+                    loading: _loading,
+                    onPressed: _canSave ? _save : null,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
           ErrorBanner(message: _formError, shakeToken: _shake),
           PasswordField(
             label: 'Одоогийн нууц үг',
@@ -785,9 +802,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
             enabled: !_loading,
             shakeToken: _shake,
             textInputAction: TextInputAction.next,
-            onChanged: (_) {
-              if (_currentError != null) setState(() => _currentError = null);
-            },
+            onChanged: (_) => setState(() => _currentError = null),
           ),
           const SizedBox(height: 14),
           PasswordField(
@@ -818,30 +833,14 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
             enabled: !_loading,
             shakeToken: _shake,
             textInputAction: TextInputAction.done,
-            onChanged: (_) {
+            onChanged: (_) => setState(() {
               if (_confirmError != null) {
-                setState(() => _confirmError =
-                    Validators.confirmPassword(_confirm.text, _next.text));
+                _confirmError =
+                    Validators.confirmPassword(_confirm.text, _next.text);
               }
-            },
+            }),
             onSubmitted: (_) => _save(),
           ),
-          const SizedBox(height: 22),
-          Row(children: [
-            AppIconButton(
-              icon: LucideIcons.chevronLeft,
-              tooltip: 'Болих',
-              onPressed: _loading ? null : () => Navigator.pop(context),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: PrimaryButton(
-                label: 'Хадгалах',
-                loading: _loading,
-                onPressed: _loading ? null : _save,
-              ),
-            ),
-          ]),
         ],
       ),
     );

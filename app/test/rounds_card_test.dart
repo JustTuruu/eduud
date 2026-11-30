@@ -80,7 +80,7 @@ void main() {
     expect(find.text('Одоогийн round'), findsOneWidget);
     expect(find.text('Round 5'), findsNWidgets(2));
     expect(find.textContaining('10 мин · '), findsOneWidget);
-    expect(find.text('Анхны үнэ ирмэгц эхэлнэ'), findsNothing);
+    expect(find.text('Санал хүлээж байна'), findsNothing);
   });
 
   testWidgets('Round-ууд хураангуйд зөвхөн одоогийн round, header товшвол бүгд',
@@ -111,7 +111,7 @@ void main() {
     await _pump(tester, _detail(_rounds(start), 0));
     expect(tester.takeException(), isNull);
     expect(find.text('—'), findsOneWidget);
-    expect(find.text('Анхны үнэ ирмэгц эхэлнэ'), findsOneWidget);
+    expect(find.text('Санал хүлээж байна'), findsOneWidget);
     expect(find.text('Хамгийн оройдоо'), findsOneWidget);
   });
 

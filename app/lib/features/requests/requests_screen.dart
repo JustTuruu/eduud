@@ -118,8 +118,7 @@ class RequestsScreen extends ConsumerWidget {
           context: context,
           builder: (_) => const _NoteDialog(
             title: 'Нөхцөлийг зөвшөөрөх үү?',
-            message: 'Зөвшөөрсний дараа зохион байгуулагч дуудлагыг нийтэлнэ. '
-                'Олгох дүн нь ирсэн саналын тооноос хамаарна.',
+            message: 'Дуудлага нийтлэгдэнэ.',
             confirmLabel: 'Зөвшөөрөх',
           ),
         );
@@ -129,7 +128,7 @@ class RequestsScreen extends ConsumerWidget {
           context: context,
           builder: (_) => const _NoteDialog(
             title: 'Засвар хүсэх',
-            message: 'Ямар засвар хэрэгтэйг бичнэ үү.',
+            message: 'Ямар засвар хэрэгтэй вэ?',
             hint: 'Жишээ: эхлэх үнийг өөрчилнө үү',
             field: true,
             required: true,
@@ -143,8 +142,7 @@ class RequestsScreen extends ConsumerWidget {
           context: context,
           builder: (_) => const _NoteDialog(
             title: 'Татгалзах уу?',
-            message: 'Татгалзвал энэ дуудлага цуцлагдах бөгөөд буцаах '
-                'боломжгүй.',
+            message: 'Дуудлага цуцлагдана.',
             hint: 'Шалтгаан (заавал биш)',
             field: true,
             danger: true,
@@ -204,7 +202,7 @@ class RequestsScreen extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: Text(
-                  'Өөрийн бараагаа бусад хэрэглэгчдэд дуудлага худалдаагаар зарна',
+                  'Бараагаа дуудлагаар зар',
                   style: TextStyle(fontSize: 15, color: AppColors.muted),
                 ),
               ),
@@ -232,11 +230,7 @@ class RequestsScreen extends ConsumerWidget {
                   ),
                 ]),
                 data: (list) => list.isEmpty
-                    ? Column(children: [
-                        _EmptyCta(onTap: () => _openForm(context)),
-                        const SizedBox(height: 28),
-                        const _HowItWorks(),
-                      ])
+                    ? _EmptyCta(onTap: () => _openForm(context))
                     : GroupSection(
                         title: 'Миний хүсэлтүүд',
                         children: [
@@ -303,7 +297,7 @@ class _NewRequestCard extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                           color: AppColors.ctaInk)),
                   const SizedBox(height: 2),
-                  Text('Бид хянаад 1–2 хоногт хариу өгнө',
+                  Text('Бид хянаад хариу өгнө',
                       style: TextStyle(
                           fontSize: 13,
                           color: AppColors.ctaInk.withValues(alpha: 0.8))),
@@ -326,11 +320,11 @@ class _ProcessStepper extends StatelessWidget {
   final int? active;
 
   static const _steps = [
-    (LucideIcons.send, 'Хүсэлт илгээх'),
-    (LucideIcons.searchCheck, 'Хянагдах'),
-    (LucideIcons.fileCheck, 'Нөхцөл зөвшөөрөх'),
-    (LucideIcons.gavel, 'Зарлагдах'),
-    (LucideIcons.wallet, 'Төлбөр авах'),
+    (LucideIcons.send, 'Илгээх'),
+    (LucideIcons.searchCheck, 'Хяналт'),
+    (LucideIcons.fileCheck, 'Нөхцөл'),
+    (LucideIcons.gavel, 'Дуудлага'),
+    (LucideIcons.wallet, 'Олголт'),
   ];
 
   Widget _stepDot(int i) {
@@ -388,12 +382,6 @@ class _ProcessStepper extends StatelessWidget {
               ),
           ],
         ),
-        const SizedBox(height: 12),
-        Text(
-          'Нөхцөл, олгох дүнг зохион байгуулагчтай тохиролцоно.',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12, height: 1.35, color: AppColors.muted),
-        ),
       ]),
     );
   }
@@ -416,66 +404,20 @@ class _EmptyCta extends StatelessWidget {
       child: Column(children: [
         Icon(LucideIcons.packagePlus, size: 36, color: AppColors.accent),
         const SizedBox(height: 10),
-        Text('Анхны хүсэлтээ илгээгээрэй',
+        Text('Анхны хүсэлт',
             textAlign: TextAlign.center,
             style: TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.w700,
                 color: AppColors.ink)),
         const SizedBox(height: 6),
-        Text('Барааныхаа зураг, тайлбарыг илгээхэд л хангалттай.',
+        Text('Барааныхаа зураг, тайлбарыг илгээ',
             textAlign: TextAlign.center,
             style:
                 TextStyle(fontSize: 14, height: 1.35, color: AppColors.muted)),
         const SizedBox(height: 16),
         PrimaryButton(label: 'Хүсэлт илгээх', onPressed: onTap),
       ]),
-    );
-  }
-}
-
-/// Хүсэлт байхгүй үед — үйл явцын 3 алхам.
-class _HowItWorks extends StatelessWidget {
-  const _HowItWorks();
-
-  static const _steps = [
-    'Барааныхаа мэдээллийг илгээнэ',
-    'Бид хянаж, шаардлагатай бол холбогдоно',
-    'Зөвшөөрөгдвөл дуудлага худалдаанд гарна',
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return GroupSection(
-      title: 'Хэрхэн явагддаг вэ',
-      children: [
-        for (var i = 0; i < _steps.length; i++)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Row(children: [
-              Container(
-                width: 28,
-                height: 28,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.accent.withValues(alpha: 0.14),
-                ),
-                child: Text('${i + 1}',
-                    style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.accent)),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Text(_steps[i],
-                    style: TextStyle(
-                        fontSize: 16, height: 1.3, color: AppColors.ink)),
-              ),
-            ]),
-          ),
-      ],
     );
   }
 }
@@ -556,7 +498,7 @@ class _RequestRow extends StatelessWidget {
             [
               if (item.category != null) item.category!,
               if (item.startPrice != null)
-                'Хүссэн дүн ${formatMnt(item.startPrice!)}',
+                'Хүссэн ${formatMnt(item.startPrice!)}',
               DateFormat('yyyy.MM.dd').format(item.createdAt.toLocal()),
             ].join(' · '),
             style: meta,
@@ -582,7 +524,7 @@ class _RequestRow extends StatelessWidget {
           ],
           if ((item.ownerNote ?? '').trim().isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text('Таны тэмдэглэл: “${item.ownerNote!.trim()}”',
+            Text('“${item.ownerNote!.trim()}”',
                 style: meta.copyWith(fontStyle: FontStyle.italic)),
           ],
           if (item.awaitingTerms && item.auction != null) ...[
@@ -672,16 +614,14 @@ class _TermsCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Дуудлагын нөхцөл',
+        Text('Нөхцөл',
             style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
                 color: AppColors.ink)),
         if (deadline != null) ...[
           const SizedBox(height: 2),
-          Text(
-              'Шийдэх хугацаа: ${deadlineText(deadline, DateTime.now())} '
-              '(${df.format(deadline.toLocal())} хүртэл)',
+          Text('Хугацаа: ${deadlineText(deadline, DateTime.now())}',
               style: TextStyle(fontSize: 12, color: AppColors.warn)),
         ],
         const SizedBox(height: 12),
@@ -690,13 +630,13 @@ class _TermsCard extends StatelessWidget {
         row('Эхлэх үнэ', mntText(a.startPrice)),
         row('Үнийн алхам', mntText(a.increment)),
         const Divider(height: 20),
-        Text(bidShareFormula(a.sellerSharePct, a.bidValueMnt),
+        Text(agreedShareText(a.sellerSharePct, a.bidValueMnt),
             style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
                 color: AppColors.ink)),
         const SizedBox(height: 4),
-        Text('Эцсийн үнэ бүхэлдээ танд',
+        Text('Эцсийн үнэ: бүгд танд',
             style: TextStyle(fontSize: 14, color: AppColors.ink)),
         if (a.guaranteeMnt > 0) ...[
           const SizedBox(height: 4),
@@ -710,7 +650,7 @@ class _TermsCard extends StatelessWidget {
         ],
         if (a.estimates.isNotEmpty) ...[
           const SizedBox(height: 12),
-          Text('Таамаглалт олгох дүн',
+          Text('Таамаг',
               style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
@@ -722,8 +662,6 @@ class _TermsCard extends StatelessWidget {
               child: Text(estimateText(e),
                   style: TextStyle(fontSize: 14, color: AppColors.ink)),
             ),
-          Text('Таамаг нь бодит дүнтэй зөрж болно.',
-              style: TextStyle(fontSize: 12, color: AppColors.muted)),
         ],
         const SizedBox(height: 14),
         PrimaryButton(label: 'Зөвшөөрөх', onPressed: () => onAction('accept')),
@@ -766,7 +704,7 @@ class _AgreedTerms extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Тохиролцсон нөхцөл',
+        Text('Нөхцөл',
             style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -821,7 +759,7 @@ class _AuctionProgress extends StatelessWidget {
           stat('Одоогийн үнэ', mntText(a.currentPrice)),
         ]),
         const SizedBox(height: 10),
-        Text('Одоогийн тооцоолсон дүн',
+        Text('Танд одоогоор',
             style: TextStyle(fontSize: 12, color: AppColors.muted)),
         Text(mntText(a.currentPayoutMnt),
             style: TextStyle(
@@ -834,7 +772,7 @@ class _AuctionProgress extends StatelessWidget {
               padding: EdgeInsets.zero,
               minimumSize: const Size(44, 32),
               alignment: Alignment.centerLeft),
-          child: const Text('Дуудлагыг харах'),
+          child: const Text('Харах'),
         ),
       ]),
     );
@@ -858,7 +796,7 @@ class _SettlementCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Олголтын тооцоо',
+        Text('Олголт',
             style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
@@ -891,7 +829,7 @@ class _SettlementCard extends StatelessWidget {
             Text(DateFormat('yyyy.MM.dd HH:mm').format(s.paidAt!.toLocal()),
                 style: TextStyle(fontSize: 12, color: AppColors.muted)),
           if ((s.payoutNote ?? '').trim().isNotEmpty)
-            Text('Тэмдэглэл: ${s.payoutNote!.trim()}',
+            Text(s.payoutNote!.trim(),
                 style: TextStyle(fontSize: 12, color: AppColors.muted)),
         ],
       ]),
@@ -1184,15 +1122,21 @@ class _RequestFormPageState extends ConsumerState<_RequestFormPage> {
             tooltip: 'Болих',
             onPressed: _close,
           ),
+          actions: [
+            AppIconButton(
+              icon: LucideIcons.check,
+              tooltip: 'Хадгалах',
+              color: AppColors.accent,
+              loading: _loading,
+              onPressed: _loading ? null : () => _submit(draft: true),
+            ),
+            const SizedBox(width: 8),
+          ],
           title: Text(_editing ? 'Хүсэлт засах' : 'Шинэ хүсэлт'),
         ),
         bottomNavigationBar: _ActionBar(
           loading: _loading,
-          draftLabel: widget.initial?.status == 'info_requested'
-              ? 'Хадгалах'
-              : 'Ноорог болгож хадгалах',
           onSend: () => _submit(draft: false),
-          onDraft: () => _submit(draft: true),
         ),
         body: PageFrame(
           maxWidth: 720,
@@ -1247,7 +1191,7 @@ class _RequestFormPageState extends ConsumerState<_RequestFormPage> {
                 child: _plainField(
                   controller: _description,
                   focusNode: _descFocus,
-                  hint: 'Байдал, жил, дутагдал, багцад юу орохыг бичнэ үү',
+                  hint: 'Байдал, жил, дутагдал, багц',
                   maxLines: 8,
                   minLines: 4,
                   maxLength: 4000,
@@ -1257,10 +1201,6 @@ class _RequestFormPageState extends ConsumerState<_RequestFormPage> {
               _FieldCard(
                 label: 'Танд олгох хүссэн дүн',
                 error: _priceError,
-                footer: Text(
-                  'Дуудлагаас танд ногдох дүнгийн зорилт. Хэдэн санал хэрэгтэйг нөхцөлд тооцож харуулна.',
-                  style: TextStyle(fontSize: 12, color: AppColors.muted),
-                ),
                 child: Row(children: [
                   Expanded(
                     child: _plainField(
@@ -1301,7 +1241,7 @@ class _RequestFormPageState extends ConsumerState<_RequestFormPage> {
                 label: 'Нэмэлт мэдээлэл',
                 child: _plainField(
                   controller: _other,
-                  hint: 'Бидэнд мэдэгдэх өөр зүйл байвал бичнэ үү',
+                  hint: 'Бидэнд хэлэх зүйл',
                   maxLines: 6,
                   minLines: 3,
                   maxLength: 2000,
@@ -1461,15 +1401,11 @@ class _QuickChip extends StatelessWidget {
 class _ActionBar extends StatelessWidget {
   const _ActionBar({
     required this.loading,
-    required this.draftLabel,
     required this.onSend,
-    required this.onDraft,
   });
 
   final bool loading;
-  final String draftLabel;
   final VoidCallback onSend;
-  final VoidCallback onDraft;
 
   @override
   Widget build(BuildContext context) {
@@ -1487,22 +1423,12 @@ class _ActionBar extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 PrimaryButton(
                   label: 'Илгээх',
                   loading: loading,
                   onPressed: loading ? null : onSend,
-                ),
-                TextButton(
-                  onPressed: loading ? null : onDraft,
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.accent,
-                    minimumSize: const Size(44, 44),
-                    textStyle: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w600),
-                  ),
-                  child: Text(draftLabel),
                 ),
               ]),
             ),

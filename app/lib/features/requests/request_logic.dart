@@ -27,10 +27,10 @@ String bidShareFormula(int sharePct, int bidValueMnt) =>
     'Санал бүрээс танд: $sharePct% × ${mntText(bidValueMnt)} = '
     '${perBidShareText(sharePct, bidValueMnt)}₮';
 
-/// "Санал бүрээс танд 40% × 650₮ = 260₮" (нөхцөл зөвшөөрсний дараах товч мөр).
+/// "Танд: 40% × 650₮ = 260₮/санал" — хэрэглэгчийн дэлгэцийн товч мөр.
 String agreedShareText(int sharePct, int bidValueMnt) =>
-    'Санал бүрээс танд $sharePct% × ${mntText(bidValueMnt)} = '
-    '${perBidShareText(sharePct, bidValueMnt)}₮';
+    'Танд: $sharePct% × ${mntText(bidValueMnt)} = '
+    '${perBidShareText(sharePct, bidValueMnt)}₮/санал';
 
 /// Зорилтот дүнд хүрэх саналын тоо: N* = ceil(target / (s·v/100 + алхам)).
 /// Бүхэл тоон арифметик (backend breakEvenBids). Зорилт ≤ 0 бол 0;
@@ -49,7 +49,7 @@ int? breakEvenBids({
 }
 
 /// Эзний хүссэн үнэд хүрэх саналын тоог тайлбарласан мөр:
-/// «Таны хүссэн 1 000 000₮-д хүрэхэд ≈ 2 500 санал хэрэгтэй».
+/// «Хүссэн дүнд: ≈ 2 500 санал».
 /// Хүссэн үнэ байхгүй/0 эсвэл тооцох боломжгүй бол null.
 String? desiredPriceText(AuctionRequest r, OwnerAuction a) {
   final price = r.startPrice ?? 0;
@@ -60,7 +60,7 @@ String? desiredPriceText(AuctionRequest r, OwnerAuction a) {
       incrementMnt: a.increment,
       bidValueMnt: a.bidValueMnt);
   if (n == null || n <= 0) return null;
-  return 'Таны хүссэн ${mntText(price)}-д хүрэхэд ≈ ${_grp.format(n)} санал хэрэгтэй';
+  return 'Хүссэн дүнд: ≈ ${_grp.format(n)} санал';
 }
 
 /// "500 санал → ~131 000₮" (ангиллын дундаж бол угтвартай).
@@ -80,18 +80,16 @@ class PayoutLine {
 /// Тооцооны мөрүүд: саналын хувь, эцсийн үнэ, баталгааны нөхөлт, нийт.
 /// Баталгааны нөхөлт 0 бол мөрийг оруулахгүй.
 List<PayoutLine> payoutBreakdown(OwnerSettlement s) => [
-      PayoutLine(
-          'Саналын хувь (${_grp.format(s.totalBids)} санал)', s.bidShareMnt),
-      PayoutLine('Ялагчийн төлсөн эцсийн үнэ', s.finalPriceCollectedMnt),
-      if (s.guaranteeTopupMnt > 0)
-        PayoutLine('Баталгааны нөхөлт', s.guaranteeTopupMnt),
-      PayoutLine('Нийт олгох дүн', s.payoutMnt, total: true),
+      PayoutLine('Саналын хувь', s.bidShareMnt),
+      PayoutLine('Эцсийн үнэ', s.finalPriceCollectedMnt),
+      if (s.guaranteeTopupMnt > 0) PayoutLine('Нөхөлт', s.guaranteeTopupMnt),
+      PayoutLine('Нийт олгох', s.payoutMnt, total: true),
     ];
 
 /// Тооцооны төлөв → монгол тайлбар.
 String settlementStatusLabel(String s) => switch (s) {
-      'awaiting_buyer' => 'Ялагчийн төлбөрийг хүлээж байна',
-      'ready' => 'Танд шилжүүлэхэд бэлэн',
+      'awaiting_buyer' => 'Ялагчийг хүлээж байна',
+      'ready' => 'Шилжүүлэхэд бэлэн',
       'paid' => 'Шилжүүлсэн',
       _ => s,
     };
@@ -152,7 +150,7 @@ StatusTone requestBadgeTone(AuctionRequest r) =>
     case 'ready':
       return ('Олгоход бэлэн', StatusTone.info);
     case 'awaiting_buyer':
-      return ('Ялагчийн төлбөр хүлээж буй', StatusTone.warn);
+      return ('Төлбөр хүлээж буй', StatusTone.warn);
   }
   return switch (a.status) {
     'scheduled' => ('Зарлагдсан', StatusTone.info),
@@ -166,37 +164,35 @@ String requestHint(AuctionRequest r) {
   final a = r.auction;
   switch (r.status) {
     case 'draft':
-      return 'Ноорог хадгалагдсан — засаад илгээнэ үү.';
+      return 'Ноорог — илгээгээгүй';
     case 'pending':
-      return 'Хүсэлт хүлээн авлаа. Зохион байгуулагч удахгүй хянана.';
+      return 'Хүлээн авлаа';
     case 'reviewing':
-      return 'Зохион байгуулагч хянаж байна.';
+      return 'Хянаж байна';
     case 'info_requested':
-      return 'Нэмэлт мэдээлэл шаардлагатай — засаад дахин илгээнэ үү.';
+      return 'Мэдээлэл нэмж илгээнэ үү';
     case 'approved':
       return (r.ownerNote ?? '').trim().isNotEmpty
-          ? 'Таны засварын хүсэлтийг зохион байгуулагч хянаж, нөхцөлийг шинэчилнэ.'
-          : 'Зөвшөөрөгдлөө. Зохион байгуулагч нөхцөлөө тань илгээнэ.';
+          ? 'Засвар хянагдаж байна'
+          : 'Нөхцөл удахгүй ирнэ';
     case 'awaiting_confirmation':
-      return 'Нөхцөлийг хянаж, шийдвэрээ өгнө үү.';
+      return 'Нөхцөлөө шийднэ үү';
     case 'confirmed':
       if (a != null && a.settlement != null) {
         return settlementStatusLabel(a.settlement!.status);
       }
-      if (a != null && a.status == 'live') return 'Дуудлага явагдаж байна.';
-      if (a != null && a.status == 'scheduled') {
-        return 'Нөхцөл зөвшөөрөгдсөн. Дуудлага удахгүй зарлагдана.';
-      }
+      if (a != null && a.status == 'live') return 'Дуудлага явагдаж байна';
+      if (a != null && a.status == 'scheduled') return 'Удахгүй зарлагдана';
       if (a != null && (a.status == 'ended' || a.status == 'settled')) {
-        return 'Дуудлага дууссан. Тооцоо хийгдэж байна.';
+        return 'Тооцоо хийгдэж байна';
       }
-      return 'Та нөхцөлийг зөвшөөрсөн. Зохион байгуулагч дуудлагыг нийтэлнэ.';
+      return 'Удахгүй нийтлэгдэнэ';
     case 'declined':
-      return 'Та нөхцөлөөс татгалзсан тул дуудлага цуцлагдсан.';
+      return 'Та татгалзсан';
     case 'rejected':
-      return 'Уучлаарай, энэ удаа хүсэлт татгалзагдлаа.';
+      return 'Татгалзагдсан';
     case 'cancelled':
-      return 'Та энэ хүсэлтийг цуцалсан.';
+      return 'Цуцалсан';
     default:
       return '';
   }
@@ -258,10 +254,9 @@ String deadlineText(DateTime deadline, DateTime now) {
   return h == 0 ? '${d.inDays} өдөр' : '${d.inDays} өдөр $h цаг';
 }
 
-/// Ил тод байдлын мөр: "Нийт N санал · оролцогчид нийт ≈ X₮ зарцуулсан".
+/// Ил тод байдлын мөр: "N санал · ≈ X₮".
 /// Нэг саналын үнэлгээ мэдэгдэхгүй (хуучин дуудлага) бол null.
 String? bidSpendText(int bidCount, int? bidValueMnt) {
   if (bidValueMnt == null || bidCount <= 0) return null;
-  return 'Нийт ${_grp.format(bidCount)} санал · оролцогчид нийт '
-      '≈ ${mntText(bidCount * bidValueMnt)} зарцуулсан';
+  return '${_grp.format(bidCount)} санал · ≈ ${mntText(bidCount * bidValueMnt)}';
 }

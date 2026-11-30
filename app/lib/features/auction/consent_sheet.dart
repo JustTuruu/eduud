@@ -61,23 +61,12 @@ class _ConsentSheetState extends State<ConsentSheet> {
 
   @override
   Widget build(BuildContext context) {
-    const priceRule =
-        'Үнэ илгээх бүрт таны сонгосон дүнгээр (+1…+5₮) үнэ өснө, хугацаа сунгагдаж болно.';
     final rules = <(IconData, String)>[
-      (
-        LucideIcons.ticket,
-        'Үнэ илгээх бүрт 1 эрх зарцуулагдана. Хожигдвол төлбөртэй эрх бүр худалдан авалтын кредит болно.'
-      ),
-      (LucideIcons.trendingUp, priceRule),
-      (
-        LucideIcons.clock,
-        'Хугацаа дуусахад хамгийн сүүлд үнэ илгээсэн хүн ялна.'
-      ),
-      (
-        LucideIcons.wallet,
-        'Ялвал $payDeadlineHours цагийн дотор эцсийн үнийг төлнө, '
-            'эс бөгөөс захиалга цуцлагдана.'
-      ),
+      (LucideIcons.ticket, 'Санал бүр 1 эрх зарцуулна'),
+      (LucideIcons.trendingUp, 'Санал бүр үнийг +1…+5₮ өсгөнө'),
+      (LucideIcons.clock, 'Сүүлийн санал ялна'),
+      (LucideIcons.wallet, 'Ялвал $payDeadlineHours цагт төлнө'),
+      (LucideIcons.piggyBank, 'Хожигдвол төлсөн эрх кредит болно'),
     ];
 
     return SafeArea(
@@ -96,7 +85,7 @@ class _ConsentSheetState extends State<ConsentSheet> {
             const SizedBox(height: 16),
             for (final r in rules)
               Padding(
-                padding: const EdgeInsets.only(bottom: 14),
+                padding: const EdgeInsets.only(bottom: 12),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

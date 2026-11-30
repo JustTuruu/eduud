@@ -55,7 +55,7 @@ bool inSoftClose(Duration remaining, int softCloseSec) =>
     remaining.inMilliseconds < softCloseSec * 1000;
 
 /// Хаах дүрмийн нэг мөр тайлбар (урьдчилан зарлагдсан, тогтмол):
-/// "Хаах дүрэм: сүүлийн 30 секундэд санал ирвэл 20 секунд сунгана · эцсийн хаалт 14:00".
+/// "Сүүлийн 30с-д санал ирвэл +20с · хаалт 14:00".
 String closingRuleText({
   required int softCloseSec,
   required int extendSec,
@@ -64,15 +64,14 @@ String closingRuleText({
 }) {
   final String base;
   if (hasRounds) {
-    base = 'Хаах дүрэм: үнэ ирэх бүрт тухайн round-ын хугацаагаар дахин эхэлнэ';
+    base = 'Санал бүрд шат дахин эхэлнэ';
   } else if (softCloseSec > 0 && extendSec > 0) {
-    base =
-        'Хаах дүрэм: сүүлийн $softCloseSec секундэд санал ирвэл $extendSec секунд сунгана';
+    base = 'Сүүлийн $softCloseSecс-д санал ирвэл +$extendSecс';
   } else {
-    base = 'Хаах дүрэм: сунгалтгүй, заасан цагт хаагдана';
+    base = 'Сунгалтгүй';
   }
   if (hardCloseAt == null) return base;
-  return '$base · эцсийн хаалт ${DateFormat('HH:mm').format(hardCloseAt.toLocal())}';
+  return '$base · хаалт ${DateFormat('HH:mm').format(hardCloseAt.toLocal())}';
 }
 
 /// `t` цагт хамаарах шатны индекс: startsAt <= t < endsAt. Эхний шатнаас өмнө

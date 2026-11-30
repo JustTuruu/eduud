@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -35,6 +36,79 @@ Future<void> showImagePeek(BuildContext context,
       );
     },
   );
+}
+
+/// PageView дээр давхарлах «<» «>» шилэн товчууд (мышээр шудрах боломжгүй
+/// web-д). Эхний зураг дээр «<», сүүлийн дээр «>» уусаж алга болно.
+class PagerArrows extends StatelessWidget {
+  const PagerArrows({
+    super.key,
+    required this.controller,
+    required this.index,
+    required this.count,
+    this.inset = 12,
+  });
+
+  final PageController controller;
+  final int index;
+  final int count;
+  final double inset;
+
+  void _go(BuildContext context, int target) {
+    if (!controller.hasClients) return;
+    if (reducedMotion(context)) {
+      controller.jumpToPage(target);
+    } else {
+      controller.animateToPage(target,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic);
+    }
+  }
+
+  Widget _btn(BuildContext context,
+      {required bool visible,
+      required IconData icon,
+      required String tooltip,
+      required int target}) {
+    return AnimatedOpacity(
+      opacity: visible ? 1 : 0,
+      duration: reducedMotion(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 150),
+      child: IgnorePointer(
+        ignoring: !visible,
+        child: AppIconButton(
+          icon: icon,
+          tooltip: tooltip,
+          onPressed: visible ? () => _go(context, target) : null,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned.fill(
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: inset - 2),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            _btn(context,
+                visible: index > 0,
+                icon: LucideIcons.chevronLeft,
+                tooltip: 'Өмнөх',
+                target: index - 1),
+            _btn(context,
+                visible: index < count - 1,
+                icon: LucideIcons.chevronRight,
+                tooltip: 'Дараах',
+                target: index + 1),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class ImagePeek extends StatefulWidget {
@@ -106,6 +180,35 @@ class _ImagePeekState extends State<ImagePeek> {
 
   void _close() => Navigator.of(context, rootNavigator: true).maybePop();
 
+  void _step(int d) {
+    final t = _index + d;
+    if (t < 0 || t >= widget.images.length || !_pages.hasClients) return;
+    if (reducedMotion(context)) {
+      _pages.jumpToPage(t);
+    } else {
+      _pages.animateToPage(t,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic);
+    }
+  }
+
+  KeyEventResult _onKey(FocusNode _, KeyEvent e) {
+    if (e is KeyUpEvent) return KeyEventResult.ignored;
+    if (e.logicalKey == LogicalKeyboardKey.arrowLeft) {
+      _step(-1);
+      return KeyEventResult.handled;
+    }
+    if (e.logicalKey == LogicalKeyboardKey.arrowRight) {
+      _step(1);
+      return KeyEventResult.handled;
+    }
+    if (e.logicalKey == LogicalKeyboardKey.escape) {
+      _close();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
   /// Page-ийн мөрдлөгөөр хоёр зургийн харьцааг холиж, шудрах үед карт жигд өөрчлөгдөнө.
   double _currentAspect(double page) {
     double at(int i) => _aspects[i.clamp(0, widget.images.length - 1)] ?? 1.0;
@@ -126,88 +229,93 @@ class _ImagePeekState extends State<ImagePeek> {
         dotsH;
     final dim = (1 - (_dy.abs() / 400)).clamp(0.0, 1.0);
 
-    return Material(
-      type: MaterialType.transparency,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _close,
-              child: Opacity(
-                opacity: dim,
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-                  child: ColoredBox(color: Colors.black.withAlpha(115)),
-                ),
-              ),
-            ),
-          ),
-          Center(
-            child: GestureDetector(
-              onVerticalDragStart:
-                  _zoomed ? null : (_) => setState(() => _dragging = true),
-              onVerticalDragUpdate:
-                  _zoomed ? null : (d) => setState(() => _dy += d.delta.dy),
-              onVerticalDragEnd: _zoomed
-                  ? null
-                  : (d) {
-                      if (_dy > 120 || (d.primaryVelocity ?? 0) > 700) {
-                        _close();
-                      } else {
-                        setState(() {
-                          _dragging = false;
-                          _dy = 0;
-                        });
-                      }
-                    },
-              child: AnimatedContainer(
-                duration: _dragging || reduce
-                    ? Duration.zero
-                    : const Duration(milliseconds: 200),
-                curve: Curves.easeOutCubic,
-                transform: Matrix4.translationValues(0, math.max(_dy, 0), 0),
-                child: Opacity(
-                  opacity: dim,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AnimatedBuilder(
-                        animation: _pages,
-                        builder: (context, _) {
-                          final page = _pages.hasClients
-                              ? (_pages.page ?? widget.initial.toDouble())
-                              : widget.initial.toDouble();
-                          final scrolling = (page - page.round()).abs() > 0.001;
-                          // Шудрах үед шууд дагана; ачаалж дуусахад 200мс-ээр хөдөлнө.
-                          return TweenAnimationBuilder<double>(
-                            tween: Tween(end: _currentAspect(page)),
-                            duration: scrolling || reduce
-                                ? Duration.zero
-                                : const Duration(milliseconds: 200),
-                            curve: Curves.easeOutCubic,
-                            builder: (context, aspect, _) {
-                              var w = maxW;
-                              var h = w / aspect;
-                              if (h > maxH) {
-                                h = maxH;
-                                w = h * aspect;
-                              }
-                              return _card(w, h);
-                            },
-                          );
-                        },
-                      ),
-                      if (multi) _dots(),
-                    ],
+    return Focus(
+        autofocus: true,
+        onKeyEvent: _onKey,
+        child: Material(
+          type: MaterialType.transparency,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _close,
+                  child: Opacity(
+                    opacity: dim,
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+                      child: ColoredBox(color: Colors.black.withAlpha(115)),
+                    ),
                   ),
                 ),
               ),
-            ),
+              Center(
+                child: GestureDetector(
+                  onVerticalDragStart:
+                      _zoomed ? null : (_) => setState(() => _dragging = true),
+                  onVerticalDragUpdate:
+                      _zoomed ? null : (d) => setState(() => _dy += d.delta.dy),
+                  onVerticalDragEnd: _zoomed
+                      ? null
+                      : (d) {
+                          if (_dy > 120 || (d.primaryVelocity ?? 0) > 700) {
+                            _close();
+                          } else {
+                            setState(() {
+                              _dragging = false;
+                              _dy = 0;
+                            });
+                          }
+                        },
+                  child: AnimatedContainer(
+                    duration: _dragging || reduce
+                        ? Duration.zero
+                        : const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
+                    transform:
+                        Matrix4.translationValues(0, math.max(_dy, 0), 0),
+                    child: Opacity(
+                      opacity: dim,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AnimatedBuilder(
+                            animation: _pages,
+                            builder: (context, _) {
+                              final page = _pages.hasClients
+                                  ? (_pages.page ?? widget.initial.toDouble())
+                                  : widget.initial.toDouble();
+                              final scrolling =
+                                  (page - page.round()).abs() > 0.001;
+                              // Шудрах үед шууд дагана; ачаалж дуусахад 200мс-ээр хөдөлнө.
+                              return TweenAnimationBuilder<double>(
+                                tween: Tween(end: _currentAspect(page)),
+                                duration: scrolling || reduce
+                                    ? Duration.zero
+                                    : const Duration(milliseconds: 200),
+                                curve: Curves.easeOutCubic,
+                                builder: (context, aspect, _) {
+                                  var w = maxW;
+                                  var h = w / aspect;
+                                  if (h > maxH) {
+                                    h = maxH;
+                                    w = h * aspect;
+                                  }
+                                  return _card(w, h);
+                                },
+                              );
+                            },
+                          ),
+                          if (multi) _dots(),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
-    );
+        ));
   }
 
   Widget _card(double w, double h) {
@@ -242,6 +350,9 @@ class _ImagePeekState extends State<ImagePeek> {
               ),
             ),
           ),
+          if (widget.images.length > 1 && !_zoomed)
+            PagerArrows(
+                controller: _pages, index: _index, count: widget.images.length),
           // Нэгдсэн шилэн дугуй товч — зураг дээр ч ink өнгөөрөө уншигдана.
           Positioned(
             top: 8,

@@ -24,10 +24,8 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(tester.takeException(), isNull);
       expect(find.text('Шинэ хүсэлт илгээх'), findsOneWidget);
-      expect(find.text('Хэрхэн явагддаг вэ'), findsOneWidget);
       expect(find.text('Хүсэлт илгээх'), findsOneWidget);
-      expect(find.textContaining('Төлбөр авах'), findsOneWidget);
-      expect(find.text('Барааныхаа мэдээллийг илгээнэ'), findsOneWidget);
+      expect(find.textContaining('Олголт'), findsOneWidget);
     });
 
     testWidgets('Хүсэлт ${size.width.toInt()}px: маягт шошго, алдаа',
@@ -111,8 +109,8 @@ void main() {
     ]));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Нөхцөл хүлээж байна'), findsOneWidget);
-    expect(find.text('Санал бүрээс танд: 40% × 650₮ = 260₮'), findsOneWidget);
-    expect(find.text('Эцсийн үнэ бүхэлдээ танд'), findsOneWidget);
+    expect(find.text('Танд: 40% × 650₮ = 260₮/санал'), findsOneWidget);
+    expect(find.text('Эцсийн үнэ: бүгд танд'), findsOneWidget);
     expect(find.textContaining('500 санал → ~131,000₮'), findsOneWidget);
     expect(find.text('Зөвшөөрөх'), findsOneWidget);
     expect(find.text('Засвар хүсэх'), findsOneWidget);

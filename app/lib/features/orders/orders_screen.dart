@@ -87,8 +87,6 @@ class OrdersScreen extends ConsumerWidget {
                       EmptyState(
                         icon: LucideIcons.trophy,
                         title: 'Хожсон бараа алга',
-                        subtitle:
-                            'Дуудлага худалдаанд ялвал барааны чинь төлбөр энд гарна.',
                       ),
                     ]);
                   }
@@ -137,8 +135,7 @@ class _OrderRowState extends ConsumerState<_OrderRow> {
         ref.invalidate(ordersProvider);
         unawaited(ref.read(authProvider.notifier).refreshProfile());
         if (mounted) {
-          showTopToast(context, 'Кредитээр бүрэн төлөгдлөө. Баярлалаа!',
-              kind: TopToastKind.success);
+          showTopToast(context, 'Төлөгдлөө', kind: TopToastKind.success);
         }
         return;
       }
@@ -158,8 +155,7 @@ class _OrderRowState extends ConsumerState<_OrderRow> {
         ref.invalidate(ordersProvider);
         unawaited(ref.read(authProvider.notifier).refreshProfile());
         if (mounted) {
-          showTopToast(context, 'Төлбөр амжилттай. Баярлалаа!',
-              kind: TopToastKind.success);
+          showTopToast(context, 'Төлөгдлөө', kind: TopToastKind.success);
         }
       }
     } catch (e) {
@@ -227,14 +223,13 @@ class _OrderRowState extends ConsumerState<_OrderRow> {
             _CreditLines(order: o),
           ] else if (pending && availableCredit > 0) ...[
             const SizedBox(height: 10),
-            Text(
-                'Таны ${formatMnt(availableCredit)} худалдан авалтын кредит төлбөрөөс хасагдана',
+            Text('Кредит −${formatMnt(availableCredit)}',
                 style: TextStyle(fontSize: 13, color: AppColors.muted)),
           ],
           if (pending) ...[
             const SizedBox(height: 12),
             Row(children: [
-              Text('Төлөх хугацаа:',
+              Text('Хугацаа:',
                   style: TextStyle(fontSize: 13, color: AppColors.muted)),
               const SizedBox(width: 6),
               CountdownText(

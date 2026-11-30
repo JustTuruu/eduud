@@ -1091,11 +1091,15 @@ class AppIconButton extends StatelessWidget {
     required this.onPressed,
     this.color,
     this.size = 19,
+    this.loading = false,
   });
 
   final IconData icon;
   final String tooltip;
   final VoidCallback? onPressed;
+
+  /// true үед дүрсийн оронд жижиг spinner (өнгө нь [color]).
+  final bool loading;
 
   /// Дүрсний өнгө — default нь ink (accent/danger-ийг утга учиртай үед л өгнө).
   final Color? color;
@@ -1137,7 +1141,15 @@ class AppIconButton extends StatelessWidget {
               alignment: Alignment.center,
               children: [
                 const Positioned.fill(child: GlassTopHighlight()),
-                Icon(icon, size: size, color: c, weight: 500),
+                if (loading)
+                  SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: color ?? AppColors.ink),
+                  )
+                else
+                  Icon(icon, size: size, color: c, weight: 500),
                 Positioned.fill(
                   child: IgnorePointer(
                     child: CustomPaint(
