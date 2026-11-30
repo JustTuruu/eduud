@@ -2,7 +2,7 @@ import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
-/// Нэг горимын (light/dark) өнгөний багц — iOS system colors.
+/// Нэг горимын (light/dark) өнгөний багц — jade палитр.
 class AppPalette {
   const AppPalette({
     required this.brightness,
@@ -16,6 +16,7 @@ class AppPalette {
     required this.inkSoft,
     required this.muted,
     required this.accent,
+    required this.ctaInk,
     required this.danger,
     required this.warn,
     required this.gold,
@@ -25,44 +26,46 @@ class AppPalette {
   final Brightness brightness;
   final Color bg, surface, surfaceHi, fill, border, borderHi;
   final Color ink, inkSoft, muted;
-  final Color accent, danger, warn, gold, goldLight;
+  final Color accent, ctaInk, danger, warn, gold, goldLight;
 
-  /// iOS grouped background #F2F2F7, карт #FFFFFF.
+  /// Light "jade" багц — jade өнгөөр бага зэрэг шингэсэн саарал, ногоон accent.
   static const light = AppPalette(
     brightness: Brightness.light,
-    bg: Color(0xFFF2F2F7),
+    bg: Color(0xFFF4F6F5),
     surface: Color(0xFFFFFFFF),
-    surfaceHi: Color(0xFFE9E9EE),
-    fill: Color(0x1F767680), // tertiary fill — оролтын талбар
-    border: Color(0x293C3C43), // separator ~16%
-    borderHi: Color(0x4A3C3C43), // separator 29%
-    ink: Color(0xFF000000),
-    inkSoft: Color(0xCC3C3C43),
-    muted: Color(0x993C3C43), // secondary label 60%
-    accent: Color(0xFF34C759),
-    danger: Color(0xFFFF3B30),
-    warn: Color(0xFFFF9500),
-    gold: Color(0xFFC99A1B),
-    goldLight: Color(0xFFE6C15A),
+    surfaceHi: Color(0xFFE9EEEC),
+    fill: Color(0x1F5E6E68), // оролтын талбар
+    border: Color(0x1F1E2A26),
+    borderHi: Color(0x381E2A26),
+    ink: Color(0xFF0E1512),
+    inkSoft: Color(0xC70E1512),
+    muted: Color(0x990E1512),
+    accent: Color(0xFF087A51),
+    ctaInk: Color(0xFFFFFFFF),
+    danger: Color(0xFFC42834),
+    warn: Color(0xFF94590A),
+    gold: Color(0xFF80600A),
+    goldLight: Color(0xFFB8902A),
   );
 
-  /// iOS dark: хар дэвсгэр, карт #1C1C1E, elevated #2C2C2E.
+  /// Dark "jade" багц — цэвэр хар биш, jade өнгөөр шингэсэн гүн дэвсгэр.
   static const dark = AppPalette(
     brightness: Brightness.dark,
-    bg: Color(0xFF000000),
-    surface: Color(0xFF1C1C1E),
-    surfaceHi: Color(0xFF2C2C2E),
-    fill: Color(0x3D767680),
-    border: Color(0x33545458),
-    borderHi: Color(0x59545458),
-    ink: Color(0xFFFFFFFF),
-    inkSoft: Color(0xCCEBEBF5),
-    muted: Color(0x99EBEBF5),
-    accent: Color(0xFF30D158),
-    danger: Color(0xFFFF453A),
-    warn: Color(0xFFFF9F0A),
-    gold: Color(0xFFF2C14E),
-    goldLight: Color(0xFFF8DB90),
+    bg: Color(0xFF0B0F0E),
+    surface: Color(0xFF141A18),
+    surfaceHi: Color(0xFF1D2522),
+    fill: Color(0x3D7E908A),
+    border: Color(0x1FDCEBE4),
+    borderHi: Color(0x38DCEBE4),
+    ink: Color(0xFFEEF3F0),
+    inkSoft: Color(0xCCEEF3F0),
+    muted: Color(0x99EEF3F0),
+    accent: Color(0xFF3DDC97),
+    ctaInk: Color(0xFF04140D),
+    danger: Color(0xFFFF6B6B),
+    warn: Color(0xFFFFB547),
+    gold: Color(0xFFE9C46A),
+    goldLight: Color(0xFFF4DC9C),
   );
 }
 
@@ -100,8 +103,8 @@ abstract class AppColors {
   static Color get inkSoft => _p.inkSoft;
   static Color get muted => _p.muted;
 
-  /// Accent товч дээрх бэх — цагаан.
-  static Color get ctaInk => const Color(0xFFFFFFFF);
+  /// Accent дүүргэлт дээрх бэх — dark дээр бараан ногоон, light дээр цагаан.
+  static Color get ctaInk => _p.ctaInk;
 
   // Семантик — улаан зөвхөн алдаа / сүүлийн секунд
   static Color get live => _p.danger;
@@ -184,7 +187,7 @@ abstract class AppTheme {
         (isDark ? const ColorScheme.dark() : const ColorScheme.light())
             .copyWith(
       primary: p.accent,
-      onPrimary: Colors.white,
+      onPrimary: p.ctaInk,
       secondary: p.accent,
       surface: p.surface,
       error: p.danger,
@@ -198,8 +201,12 @@ abstract class AppTheme {
       colorScheme: scheme,
       scaffoldBackgroundColor: p.bg,
       fontFamilyFallback: fallback,
+      // Web дээрх focus / splash / highlight — accent өнгөөр, маш бүдэг.
+      focusColor: p.accent.withValues(alpha: 0.18),
+      splashColor: p.accent.withValues(alpha: 0.08),
+      highlightColor: p.accent.withValues(alpha: 0.05),
+      hoverColor: p.accent.withValues(alpha: 0.06),
       splashFactory: NoSplash.splashFactory,
-      highlightColor: Colors.transparent,
       pageTransitionsTheme: const PageTransitionsTheme(builders: {
         TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
         TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
@@ -299,6 +306,10 @@ abstract class AppTheme {
       ),
       dividerTheme:
           DividerThemeData(color: p.border, thickness: 0.5, space: 0.5),
+      scrollbarTheme: ScrollbarThemeData(
+        thumbColor: WidgetStatePropertyAll(p.muted),
+        radius: const Radius.circular(4),
+      ),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: p.accent),
       tabBarTheme: base.tabBarTheme.copyWith(dividerColor: Colors.transparent),
     );

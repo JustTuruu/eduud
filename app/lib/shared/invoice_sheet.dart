@@ -137,15 +137,15 @@ class _PaymentInvoiceSheetState extends ConsumerState<PaymentInvoiceSheet> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(LucideIcons.imageOff,
-                    size: 30, color: Color(0xFF8E8E93)),
+                Icon(LucideIcons.imageOff,
+                    size: 30, color: AppPalette.light.muted),
                 const SizedBox(height: 10),
                 Text('QR харагдсангүй. Дахин нээнэ үү.',
                     textAlign: TextAlign.center,
                     style: Theme.of(context)
                         .textTheme
                         .bodySmall
-                        ?.copyWith(color: const Color(0xFF3C3C43))),
+                        ?.copyWith(color: AppPalette.light.inkSoft)),
               ],
             ),
           ),

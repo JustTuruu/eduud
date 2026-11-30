@@ -52,9 +52,8 @@ class AuthShell extends StatelessWidget {
                       padding: const EdgeInsets.only(left: 4),
                       child: AppIconButton(
                         icon: LucideIcons.chevronLeft,
-                        size: 26,
+                        size: 22,
                         tooltip: 'Буцах',
-                        color: AppColors.accent,
                         onPressed: enabled
                             ? (onBack ?? () => _defaultBack(context))
                             : null,

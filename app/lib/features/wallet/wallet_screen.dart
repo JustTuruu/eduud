@@ -205,9 +205,8 @@ class _Balance extends StatelessWidget {
   }
 }
 
-/// Ногоон текст — light дээр уншигдахын тулд арай бараан.
-Color get _greenText =>
-    AppColors.isDark ? AppColors.accent : const Color(0xFF1E8E3E);
+/// Ногоон текст — палитрын accent (light дээр аль хэдийн бараан jade).
+Color get _greenText => AppColors.accent;
 
 class _Packages extends StatelessWidget {
   const _Packages(

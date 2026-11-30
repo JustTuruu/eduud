@@ -287,14 +287,13 @@ class _NewRequestCard extends StatelessWidget {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.2),
+                color: AppColors.ctaInk.withValues(alpha: 0.16),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child:
-                  const Icon(LucideIcons.plus, size: 24, color: Colors.white),
+              child: Icon(LucideIcons.plus, size: 24, color: AppColors.ctaInk),
             ),
             const SizedBox(width: 14),
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -302,14 +301,16 @@ class _NewRequestCard extends StatelessWidget {
                       style: TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w600,
-                          color: Colors.white)),
-                  SizedBox(height: 2),
+                          color: AppColors.ctaInk)),
+                  const SizedBox(height: 2),
                   Text('Бид хянаад 1–2 хоногт хариу өгнө',
-                      style: TextStyle(fontSize: 13, color: Color(0xCCFFFFFF))),
+                      style: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.ctaInk.withValues(alpha: 0.8))),
                 ],
               ),
             ),
-            const Icon(LucideIcons.chevronRight, size: 20, color: Colors.white),
+            Icon(LucideIcons.chevronRight, size: 20, color: AppColors.ctaInk),
           ]),
         ),
       ),
@@ -352,7 +353,7 @@ class _ProcessStepper extends StatelessWidget {
       child: Icon(done ? LucideIcons.check : _steps[i].$1,
           size: 18,
           color: done
-              ? Colors.white
+              ? AppColors.ctaInk
               : future
                   ? AppColors.muted
                   : AppColors.accent),
@@ -1178,8 +1179,8 @@ class _RequestFormPageState extends ConsumerState<_RequestFormPage> {
           centerTitle: true,
           automaticallyImplyLeading: false,
           leading: AppIconButton(
-            icon: LucideIcons.arrowLeft,
-            size: 24,
+            icon: LucideIcons.chevronLeft,
+            size: 22,
             tooltip: 'Болих',
             onPressed: _close,
           ),

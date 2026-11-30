@@ -18,7 +18,7 @@ PreferredSizeWidget subPageAppBar(
     centerTitle: true,
     leading: AppIconButton(
       icon: LucideIcons.chevronLeft,
-      size: 28,
+      size: 22,
       tooltip: 'Буцах',
       onPressed: () => context.canPop() ? context.pop() : context.go(fallback),
     ),

@@ -253,7 +253,7 @@ class ProfileScreen extends ConsumerWidget {
               label: 'Гарах',
               icon: LucideIcons.logOut,
               gradient: AppColors.dangerGradient,
-              foreground: Colors.white,
+              foreground: AppColors.ctaInk,
               onPressed: () => Navigator.pop(ctx, true),
             ),
             const SizedBox(height: 8),
@@ -274,11 +274,12 @@ class ProfileScreen extends ConsumerWidget {
 
 // ---------------------------------------------------------------------------
 
-// iOS system өнгөнүүд — icon tile дээр цагаан дүрстэй хослоно.
-const _tileGreen = Color(0xFF34C759);
+// Icon tile-ийн өнгө — цагаан дүрстэй хослох тул light палитрын (бараан)
+// өнгөнүүдийг ашиглана. Цэнхэр нь палитрт байхгүй категорийн өнгө.
+const _tileGreen = Color(0xFF087A51);
 const _tileBlue = Color(0xFF007AFF);
-const _tileOrange = Color(0xFFFF9500);
-const _tileGray = Color(0xFF8E8E93);
+const _tileOrange = Color(0xFF94590A);
+const _tileGray = Color(0xFF5E6E68);
 
 /// Толгой карт — аватар, нэр, утас; дарвал нэр засна.
 class _Header extends StatelessWidget {
@@ -320,8 +321,10 @@ class _Badge extends StatelessWidget {
         borderRadius: BorderRadius.circular(11),
       ),
       child: Text('$count',
-          style: const TextStyle(
-              fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white)),
+          style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppColors.ctaInk)),
     );
   }
 }
@@ -399,9 +402,8 @@ class _EditNameSheetState extends State<_EditNameSheet> {
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: AppIconButton(
-                      icon: LucideIcons.arrowLeft,
+                      icon: LucideIcons.chevronLeft,
                       tooltip: 'Болих',
-                      color: AppColors.inkSoft,
                       onPressed: _loading ? null : () => Navigator.pop(context),
                     ),
                   ),
@@ -638,9 +640,8 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
           const SizedBox(height: 22),
           Row(children: [
             AppIconButton(
-              icon: LucideIcons.arrowLeft,
+              icon: LucideIcons.chevronLeft,
               tooltip: 'Болих',
-              color: AppColors.inkSoft,
               onPressed: _loading ? null : () => Navigator.pop(context),
             ),
             const SizedBox(width: 8),

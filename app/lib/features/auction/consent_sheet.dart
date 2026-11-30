@@ -149,9 +149,8 @@ class _ConsentSheetState extends State<ConsentSheet> {
             const SizedBox(height: 8),
             Row(children: [
               AppIconButton(
-                icon: LucideIcons.arrowLeft,
+                icon: LucideIcons.chevronLeft,
                 tooltip: 'Болих',
-                color: AppColors.muted,
                 onPressed: () => Navigator.of(context).pop(false),
               ),
               const SizedBox(width: 8),

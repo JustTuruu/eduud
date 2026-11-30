@@ -242,31 +242,14 @@ class _ImagePeekState extends State<ImagePeek> {
               ),
             ),
           ),
+          // Нэгдсэн шилэн дугуй товч — зураг дээр ч ink өнгөөрөө уншигдана.
           Positioned(
-            top: 12,
-            right: 12,
-            child: Semantics(
-              button: true,
-              label: 'Хаах',
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: _close,
-                child: Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: ClipOval(
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                      child: Container(
-                        width: 36,
-                        height: 36,
-                        color: AppColors.surface.withAlpha(150),
-                        child:
-                            Icon(LucideIcons.x, size: 18, color: AppColors.ink),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+            top: 8,
+            right: 8,
+            child: AppIconButton(
+              icon: LucideIcons.x,
+              tooltip: 'Хаах',
+              onPressed: _close,
             ),
           ),
         ],

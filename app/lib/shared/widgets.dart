@@ -125,7 +125,7 @@ class GlassChip extends StatelessWidget {
           padding: padding,
           decoration: BoxDecoration(
             color: AppColors.isDark
-                ? const Color(0xFF2C2C2E).withValues(alpha: 0.7)
+                ? AppColors.surfaceHi.withValues(alpha: 0.7)
                 : Colors.white.withValues(alpha: 0.75),
             borderRadius: BorderRadius.circular(AppRadius.chip),
           ),
@@ -343,7 +343,7 @@ class PrimaryButton extends StatefulWidget {
   final bool loading;
   final Gradient? gradient;
 
-  /// Товчны текст/icon-ы өнгө. Default нь цагаан ([AppColors.ctaInk]).
+  /// Товчны текст/icon-ы өнгө. Default нь [AppColors.ctaInk].
   final Color? foreground;
 
   @override
@@ -1089,28 +1089,75 @@ class AppIconButton extends StatelessWidget {
     required this.tooltip,
     required this.onPressed,
     this.color,
-    this.size = 22,
+    this.size = 19,
   });
 
   final IconData icon;
   final String tooltip;
   final VoidCallback? onPressed;
+
+  /// Дүрсний өнгө — default нь ink (accent/danger-ийг утга учиртай үед л өгнө).
   final Color? color;
   final double size;
+
+  /// Харагдах дугуйн диаметр; хүрэх талбай нь 44px хэвээр.
+  static const _diameter = 40.0;
 
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
-    final c = color ?? AppColors.accent;
-    return IconButton(
-      tooltip: tooltip,
-      onPressed: onPressed,
-      icon: Icon(icon, size: size, color: enabled ? c : AppColors.muted),
-      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-      padding: EdgeInsets.zero,
-      splashRadius: 24,
-      highlightColor: c.withAlpha(24),
-      splashColor: c.withAlpha(36),
+    final c = enabled ? (color ?? AppColors.ink) : AppColors.muted;
+    final dark = AppColors.isDark;
+    // iOS маягийн шилэн дугуй: blur + тунгалаг дүүргэлт + нимгэн хүрээ.
+    final glass = DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.20),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: ClipOval(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+          child: Container(
+            width: _diameter,
+            height: _diameter,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: dark
+                  ? AppColors.ink.withValues(alpha: 0.12)
+                  : Colors.white.withValues(alpha: 0.70),
+              border: Border.all(color: AppColors.borderHi, width: 0.5),
+            ),
+            child: Icon(icon, size: size, color: c, weight: 500),
+          ),
+        ),
+      ),
+    );
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: tooltip,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: tooltip,
+        child: AnimatedPressable(
+          onPressed: enabled
+              ? () {
+                  HapticFeedback.lightImpact();
+                  onPressed!();
+                }
+              : null,
+          scale: 0.94,
+          haptic: false,
+          child: SizedBox(width: 44, height: 44, child: Center(child: glass)),
+        ),
+      ),
     );
   }
 }

@@ -82,7 +82,7 @@ class _Glass extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = AppColors.isDark;
     final fill = dark
-        ? const Color(0xFF1C1C1E).withValues(alpha: 0.42)
+        ? AppColors.surface.withValues(alpha: 0.42)
         : Colors.white.withValues(alpha: 0.34);
     final highlight = Colors.white.withValues(alpha: dark ? 0.30 : 0.70);
     return DecoratedBox(

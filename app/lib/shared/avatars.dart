@@ -24,9 +24,7 @@ class AvatarPreset {
   /// Нэрийн эхний үсгийн өнгө — цайвар өнгөн дээр бараан, бараан дээр цагаан.
   Color get foreground {
     final avg = Color.lerp(colors.first, colors.last, 0.5)!;
-    return avg.computeLuminance() > 0.38
-        ? const Color(0xFF1C1C1E)
-        : Colors.white;
+    return avg.computeLuminance() > 0.38 ? AppPalette.dark.bg : Colors.white;
   }
 }
 
