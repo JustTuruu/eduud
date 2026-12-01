@@ -9,6 +9,60 @@ import '../../core/theme/app_theme.dart';
 import '../../shared/responsive.dart';
 import '../../shared/widgets.dart';
 
+/// Peek маягийн fade + scale (0.92→1) шилжилт — зураг, зөвшөөрлийн popup хоёрт нийтлэг.
+Widget _peekTransition(BuildContext _, Animation<double> anim,
+    Animation<double> __, Widget child) {
+  final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
+  return FadeTransition(
+    opacity: curved,
+    child: ScaleTransition(
+      scale: Tween<double>(begin: 0.92, end: 1).animate(curved),
+      child: child,
+    ),
+  );
+}
+
+/// Дундаа хөвөх карт popup: арын хуудас бүдэг харагдсан хэвээр (blur + dim).
+/// [builder] нь картыг өөрөө буцаана; backdrop дарвал [dismissible] үед хаагдана.
+Future<T?> showPeekDialog<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+  bool dismissible = true,
+  String barrierLabel = 'Хаах',
+}) {
+  final reduce = reducedMotion(context);
+  return showGeneralDialog<T>(
+    context: context,
+    useRootNavigator: true,
+    barrierDismissible: false,
+    barrierLabel: barrierLabel,
+    barrierColor: Colors.transparent,
+    transitionDuration:
+        reduce ? Duration.zero : const Duration(milliseconds: 250),
+    pageBuilder: (ctx, _, __) => Material(
+      type: MaterialType.transparency,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: dismissible
+                  ? () => Navigator.of(ctx, rootNavigator: true).maybePop()
+                  : null,
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+                child: ColoredBox(color: Colors.black.withAlpha(115)),
+              ),
+            ),
+          ),
+          Center(child: builder(ctx)),
+        ],
+      ),
+    ),
+    transitionBuilder: _peekTransition,
+  );
+}
+
 /// Зургийг "Peek" маягаар томруулна: бүтэн дэлгэц биш, арын хуудас бүдэг
 /// харагдсан хэвээр, дундаа хөвөх карт. Backdrop/× дарж эсвэл доош чирж хаана.
 Future<void> showImagePeek(BuildContext context,
@@ -26,16 +80,7 @@ Future<void> showImagePeek(BuildContext context,
         reduce ? Duration.zero : const Duration(milliseconds: 250),
     pageBuilder: (_, __, ___) =>
         ImagePeek(images: images, initial: initial, providerFor: providerFor),
-    transitionBuilder: (_, anim, __, child) {
-      final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
-      return FadeTransition(
-        opacity: curved,
-        child: ScaleTransition(
-          scale: Tween<double>(begin: 0.92, end: 1).animate(curved),
-          child: child,
-        ),
-      );
-    },
+    transitionBuilder: _peekTransition,
   );
 }
 

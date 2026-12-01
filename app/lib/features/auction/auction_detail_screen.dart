@@ -174,6 +174,31 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen> {
   int _step = 1; // энэ дуудлагад сүүлд сонгосон алхам (₮)
   String? _bidError; // "Үнэ илгээх" хэсэгт inline харагдах алдаа
 
+  /// Энэ дуудлагад дүрмийг зөвшөөрсөн эсэх; null = хадгалалтаас уншиж байна.
+  bool? _consented;
+  String? _consentUserId; // _consented аль хэрэглэгчийнх болохыг тэмдэглэнэ
+
+  /// Хэрэглэгч солигдох/анх орох үед зөвшөөрлийн төлвийг дахин уншина.
+  void _syncConsent(String? userId) {
+    if (userId == _consentUserId) return;
+    _consentUserId = userId;
+    _consented = null;
+    if (userId == null) return;
+    hasAuctionConsent(userId, widget.auctionId).then((v) {
+      if (mounted && _consentUserId == userId) setState(() => _consented = v);
+    });
+  }
+
+  /// "Оролцох" — дүрмийн popup гаргаж, зөвшөөрвөл төлвийг шинэчилнэ (үнэ илгээхгүй).
+  Future<void> _join() async {
+    final ok = await ensureAuctionConsent(
+      context,
+      ref,
+      auctionId: widget.auctionId,
+    );
+    if (ok && mounted) setState(() => _consented = true);
+  }
+
   /// Зочин "Нэвтэрч оролцох" дарвал нэвтрэх дэлгэц рүү — нэвтэрсний дараа яг энэ
   /// auction руугаа буцна.
   void _requireLogin() {
@@ -189,6 +214,7 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen> {
     );
     if (!ok || !mounted) return;
     setState(() {
+      _consented = true;
       _bidding = true;
       _bidError = null;
     });
@@ -240,6 +266,7 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen> {
     ref.listen(auctionDetailProvider(widget.auctionId), _onDetailChanged);
     final detailAsync = ref.watch(auctionDetailProvider(widget.auctionId));
     final me = ref.watch(authProvider).valueOrNull;
+    _syncConsent(me?.id);
     final wide = Breakpoints.isWide(context);
     final a = detailAsync.valueOrNull;
 
@@ -253,6 +280,8 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen> {
               ? BidControl(
                   meId: me?.id,
                   balance: me?.balance ?? 0,
+                  consented: _consented,
+                  onJoin: _join,
                   error: _bidError,
                   busy: _bidding,
                   step: _step,
@@ -1330,6 +1359,8 @@ class BidControl extends StatelessWidget {
     required this.onBid,
     required this.onLogin,
     required this.onTopUp,
+    this.consented = true,
+    this.onJoin,
     this.step = 1,
     this.onStep,
   });
@@ -1341,6 +1372,11 @@ class BidControl extends StatelessWidget {
   final VoidCallback onBid;
   final VoidCallback onLogin;
   final VoidCallback onTopUp;
+
+  /// Дүрмийг зөвшөөрсөн эсэх: true = "Үнэ илгээх", false = "Оролцох",
+  /// null = уншиж байна (идэвхгүй "Оролцох").
+  final bool? consented;
+  final VoidCallback? onJoin;
   final int step;
   final ValueChanged<int>? onStep;
 
@@ -1348,7 +1384,8 @@ class BidControl extends StatelessWidget {
   Widget build(BuildContext context) {
     final guest = meId == null;
     final noBalance = !guest && balance <= 0;
-    final showSteps = !guest && !noBalance;
+    final needsJoin = !guest && !noBalance && consented != true;
+    final showSteps = !guest && !noBalance && !needsJoin;
 
     final Widget control;
     if (showSteps) {
@@ -1358,6 +1395,14 @@ class BidControl extends StatelessWidget {
         busy: busy,
         onStep: (v) => onStep?.call(v),
         onBid: onBid,
+      );
+    } else if (needsJoin) {
+      control = PrimaryButton(
+        label: 'Оролцох',
+        onPressed: consented == null ? null : onJoin,
+        radius: bidControlRadius,
+        minHeight: 52,
+        capWide: false,
       );
     } else {
       control = PrimaryButton(

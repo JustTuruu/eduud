@@ -61,4 +61,56 @@ void main() {
     expect(find.text('Нэвтэрч оролцох'), findsOneWidget);
     expect(find.text('+1'), findsNothing);
   });
+
+  testWidgets('зөвшөөрөөгүй бол "Оролцох", "Үнэ илгээх" байхгүй',
+      (tester) async {
+    var joined = false;
+    await tester.pumpWidget(_host(BidControl(
+      meId: 'u1',
+      balance: 5,
+      consented: false,
+      onJoin: () => joined = true,
+      error: null,
+      busy: false,
+      onBid: () {},
+      onLogin: () {},
+      onTopUp: () {},
+    )));
+    expect(find.text('Оролцох'), findsOneWidget);
+    expect(find.textContaining('Үнэ илгээх'), findsNothing);
+    expect(find.text('+1'), findsNothing);
+    await tester.tap(find.text('Оролцох'));
+    expect(joined, isTrue);
+  });
+
+  testWidgets('зөвшөөрсөн бол "Үнэ илгээх" харагдана', (tester) async {
+    await tester.pumpWidget(_host(BidControl(
+      meId: 'u1',
+      balance: 5,
+      consented: true,
+      error: null,
+      busy: false,
+      onBid: () {},
+      onLogin: () {},
+      onTopUp: () {},
+    )));
+    expect(find.textContaining('Үнэ илгээх'), findsOneWidget);
+    expect(find.text('Оролцох'), findsNothing);
+  });
+
+  testWidgets('эрхгүй бол зөвшөөрлөөс үл хамааран "Эрх цэнэглэх"',
+      (tester) async {
+    await tester.pumpWidget(_host(BidControl(
+      meId: 'u1',
+      balance: 0,
+      consented: false,
+      error: null,
+      busy: false,
+      onBid: () {},
+      onLogin: () {},
+      onTopUp: () {},
+    )));
+    expect(find.text('Эрх цэнэглэх'), findsOneWidget);
+    expect(find.text('Оролцох'), findsNothing);
+  });
 }

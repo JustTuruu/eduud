@@ -7,6 +7,7 @@ import '../../core/storage/token_storage.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets.dart';
 import '../auth/auth_controller.dart';
+import 'image_peek.dart';
 
 /// Ялагчийн төлбөр төлөх хугацаа (цаг) — backend-ийн ORDER_PAY_DEADLINE_HOURS.
 const payDeadlineHours = 24;
@@ -39,7 +40,7 @@ Future<bool> ensureAuctionConsent(
   if (userId == null) return true; // нэвтрээгүй бол өөр урсгал барина
   if (await hasAuctionConsent(userId, auctionId)) return true;
   if (!context.mounted) return false;
-  final ok = await showAppSheet<bool>(
+  final ok = await showPeekDialog<bool>(
     context,
     builder: (_) => const ConsentSheet(),
   );
@@ -48,7 +49,7 @@ Future<bool> ensureAuctionConsent(
   return true;
 }
 
-/// "Оролцохын өмнө" дүрмийн sheet. Зөвшөөрөл тэмдэглэтэл "Оролцох" идэвхгүй.
+/// "Оролцохын өмнө" дүрмийн popup карт. Зөвшөөрөл тэмдэглэтэл "Оролцох" идэвхгүй.
 class ConsentSheet extends StatefulWidget {
   const ConsentSheet({super.key});
 
@@ -58,6 +59,8 @@ class ConsentSheet extends StatefulWidget {
 
 class _ConsentSheetState extends State<ConsentSheet> {
   bool _agreed = false;
+
+  void _close(bool v) => Navigator.of(context, rootNavigator: true).pop(v);
 
   @override
   Widget build(BuildContext context) {
@@ -69,91 +72,121 @@ class _ConsentSheetState extends State<ConsentSheet> {
       (LucideIcons.piggyBank, 'Хожигдвол төлсөн эрх кредит болно'),
     ];
 
+    final mq = MediaQuery.of(context);
     return SafeArea(
-      top: false,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Оролцохын өмнө',
-                style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.ink)),
-            const SizedBox(height: 16),
-            for (final r in rules)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: 1),
-                      child: Icon(r.$1, size: 20, color: AppColors.accent),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(r.$2,
-                          style: TextStyle(
-                              fontSize: 16,
-                              height: 1.35,
-                              color: AppColors.ink)),
-                    ),
-                  ],
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: 420,
+            maxHeight: mq.size.height - mq.padding.vertical - 32,
+          ),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withAlpha(70),
+                  blurRadius: 40,
+                  offset: const Offset(0, 16),
                 ),
-              ),
-            const SizedBox(height: 4),
-            // Зөвшөөрлийн мөр
-            InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () => setState(() => _agreed = !_agreed),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Row(
-                  children: [
-                    Checkbox(
-                      value: _agreed,
-                      activeColor: AppColors.accent,
-                      checkColor: AppColors.ctaInk,
-                      onChanged: (v) => setState(() => _agreed = v ?? false),
-                    ),
-                    Expanded(
-                      child: Text('Дүрмийг уншиж, зөвшөөрч байна',
-                          style: TextStyle(fontSize: 16, color: AppColors.ink)),
-                    ),
-                  ],
-                ),
-              ),
+              ],
             ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: () => context.push('/content/terms'),
-                child: Text('Үйлчилгээний нөхцөл',
-                    style: TextStyle(fontSize: 15, color: AppColors.accent)),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Row(children: [
-              AppIconButton(
-                icon: LucideIcons.chevronLeft,
-                tooltip: 'Болих',
-                onPressed: () => Navigator.of(context).pop(false),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: PrimaryButton(
-                  label: 'Оролцох',
-                  onPressed:
-                      _agreed ? () => Navigator.of(context).pop(true) : null,
+            child: Stack(
+              children: [
+                SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+                  child: _content(rules),
                 ),
-              ),
-            ]),
-          ],
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: AppIconButton(
+                    icon: LucideIcons.x,
+                    tooltip: 'Болих',
+                    onPressed: () => _close(false),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
+    );
+  }
+
+  Widget _content(List<(IconData, String)> rules) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // × товчийн доор дарагдахгүй байхаар баруун талд зай үлдээнэ.
+        Padding(
+          padding: const EdgeInsets.only(right: 40),
+          child: Text('Оролцохын өмнө',
+              style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.ink)),
+        ),
+        const SizedBox(height: 16),
+        for (final r in rules)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: Icon(r.$1, size: 20, color: AppColors.accent),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(r.$2,
+                      style: TextStyle(
+                          fontSize: 16, height: 1.35, color: AppColors.ink)),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 4),
+        // Зөвшөөрлийн мөр
+        InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => setState(() => _agreed = !_agreed),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              children: [
+                Checkbox(
+                  value: _agreed,
+                  activeColor: AppColors.accent,
+                  checkColor: AppColors.ctaInk,
+                  onChanged: (v) => setState(() => _agreed = v ?? false),
+                ),
+                Expanded(
+                  child: Text('Дүрмийг уншиж, зөвшөөрч байна',
+                      style: TextStyle(fontSize: 16, color: AppColors.ink)),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: () => context.push('/content/terms'),
+            child: Text('Үйлчилгээний нөхцөл',
+                style: TextStyle(fontSize: 15, color: AppColors.accent)),
+          ),
+        ),
+        const SizedBox(height: 8),
+        PrimaryButton(
+          label: 'Оролцох',
+          onPressed: _agreed ? () => _close(true) : null,
+        ),
+      ],
     );
   }
 }
