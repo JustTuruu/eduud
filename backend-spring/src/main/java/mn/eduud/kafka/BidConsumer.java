@@ -34,6 +34,7 @@ public class BidConsumer {
 
   @KafkaListener(
       id = "bid-processor",
+      groupId = "${spring.kafka.consumer.group-id}",
       topics = "${app.bid.topic}",
       containerFactory = "bidListenerFactory")
   public void onBatch(List<ConsumerRecord<String, BidCommand>> records) {
