@@ -217,7 +217,7 @@ class _GlassTabsState extends State<_GlassTabs> with TickerProviderStateMixin {
       },
       child: SizedBox(
         height: widget.horizontal ? 52 : NavMetrics.barHeight,
-        width: widget.horizontal ? count * 172.0 + _inset * 2 : null,
+        width: widget.horizontal ? count * 150.0 + _inset * 2 : null,
         child: LayoutBuilder(
           builder: (context, box) {
             final w = (box.maxWidth - _inset * 2) / count;
@@ -511,7 +511,7 @@ class _NavItem extends StatelessWidget {
             Icon(destination.icon, size: horizontal ? 20 : 24, color: c),
       ),
     );
-    final label = AnimatedDefaultTextStyle(
+    final labelText = AnimatedDefaultTextStyle(
       duration: AppMotion.fast,
       style: TextStyle(
         fontSize: horizontal ? 14 : 11,
@@ -520,6 +520,10 @@ class _NavItem extends StatelessWidget {
       ),
       child: Text(destination.label, maxLines: 1),
     );
+    // Нарийн дэлгэц (5 таб) дээр урт шошго багтахгүй бол жижигрүүлнэ.
+    final label = horizontal
+        ? labelText
+        : FittedBox(fit: BoxFit.scaleDown, child: labelText);
     return Semantics(
       button: true,
       selected: selected,
@@ -616,7 +620,7 @@ class _AnimatedShellBodyState extends State<AnimatedShellBody>
 }
 
 /// Өргөн дэлгэц (web/desktop) дээрх дээд навигац — төвд нь доод навтай ижил
-/// шилэн капсул (3 таб хэвтээ), зүүн талд wordmark, баруун талд token chip.
+/// шилэн капсул (таб хэвтээ), зүүн талд wordmark, баруун талд token chip.
 class AppTopNav extends StatelessWidget {
   const AppTopNav({
     super.key,

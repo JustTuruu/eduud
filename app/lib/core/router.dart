@@ -77,6 +77,8 @@ bool _requiresAuth(String location) {
       location.startsWith('/orders') ||
       location.startsWith('/profile') ||
       location.startsWith('/requests') ||
+      location.startsWith('/live') ||
+      location.startsWith('/closed') ||
       location.startsWith('/feedback');
 }
 
@@ -229,6 +231,18 @@ final routerProvider = Provider<GoRouter>((ref) {
             ]),
             StatefulShellBranch(routes: [
               GoRoute(
+                  path: '/live',
+                  builder: (_, __) =>
+                      const AuctionListScreen(status: 'live', inTab: true)),
+            ]),
+            StatefulShellBranch(routes: [
+              GoRoute(
+                  path: '/closed',
+                  builder: (_, __) =>
+                      const AuctionListScreen(status: 'ended', inTab: true)),
+            ]),
+            StatefulShellBranch(routes: [
+              GoRoute(
                   path: '/requests',
                   builder: (_, __) => const RequestsScreen()),
             ]),
@@ -251,7 +265,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         // Нэвтрэлт шаардах замууд: redirect нэвтрэх дэлгэц рүү аваачна.
         // Route байхгүй бол go_router "олдсонгүй" хуудас харуулах тул
         // хоосон placeholder бүртгэнэ.
-        for (final p in const ['/requests', '/profile'])
+        for (final p in const ['/live', '/closed', '/requests', '/profile'])
           GoRoute(path: p, builder: (_, __) => const _Splash()),
       ],
     ],
@@ -260,6 +274,9 @@ final routerProvider = Provider<GoRouter>((ref) {
 
 const _destinations = [
   NavDestination(icon: CupertinoIcons.house_fill, label: 'Нүүр'),
+  NavDestination(icon: CupertinoIcons.bolt_fill, label: 'Явагдаж буй'),
+  NavDestination(
+      icon: CupertinoIcons.checkmark_seal_fill, label: 'Дууссан'),
   NavDestination(
       icon: CupertinoIcons.add_circled_solid, label: 'Зохион байгуулах'),
   NavDestination(
@@ -275,7 +292,7 @@ class _Splash extends StatelessWidget {
 }
 
 /// Нэвтэрсэн хэрэглэгчийн бүрхүүл. Утас: доод нав. Өргөн дэлгэц (web):
-/// дээд нав + агуулга — ижил 3 таб, ижил төлөв.
+/// дээд нав + агуулга — ижил 5 таб, ижил төлөв.
 class _AppShell extends ConsumerStatefulWidget {
   const _AppShell({required this.shell});
 

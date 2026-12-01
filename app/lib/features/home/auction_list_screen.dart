@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../shared/app_nav_bar.dart' show NavMetrics;
 import '../../shared/responsive.dart';
 import '../../shared/widgets.dart';
 import 'auction_tiles.dart';
@@ -13,9 +14,17 @@ import 'home_screen.dart' show auctionListProvider;
 /// "Бүгд" — Удахгүй эхлэх / Дууссан дуудлагуудын бүтэн жагсаалт.
 /// Нүүрийн хэвтээ мөрүүдтэй ижил зураг-картуудын сүлжээ.
 class AuctionListScreen extends ConsumerWidget {
-  const AuctionListScreen({super.key, required this.status});
+  const AuctionListScreen({
+    super.key,
+    required this.status,
+    this.inTab = false,
+  });
 
   final String status;
+
+  /// Доод навын таб болгон харуулах үед: буцах товчгүй, доод padding нь
+  /// хөвөгч навын өндрийг тооцно.
+  final bool inTab;
 
   String get _title => switch (status) {
         'scheduled' => 'Удахгүй эхлэх',
@@ -29,13 +38,14 @@ class AuctionListScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
-        leading: const AppBackButton(),
+        leading: inTab ? null : const AppBackButton(),
+        automaticallyImplyLeading: false,
         title: Text(_title),
       ),
       body: PageFrame(
         maxWidth: 1100,
         child: async.when(
-          loading: () => const _Grid(count: 6),
+          loading: () => _Grid(count: 6, inTab: inTab),
           error: (e, _) => Center(
             child: SingleChildScrollView(
               child: Column(
@@ -78,6 +88,7 @@ class AuctionListScreen extends ConsumerWidget {
                 await ref.read(auctionListProvider(status).future);
               },
               child: _Grid(
+                inTab: inTab,
                 count: items.length,
                 builder: (i) => AuctionTile(
                   auction: items[i],
@@ -94,14 +105,19 @@ class AuctionListScreen extends ConsumerWidget {
 
 /// Дөрвөлжин зурагтай картуудын сүлжээ; [builder] байхгүй бол skeleton.
 class _Grid extends StatelessWidget {
-  const _Grid({required this.count, this.builder});
+  const _Grid({required this.count, this.builder, this.inTab = false});
 
   final int count;
   final Widget Function(int i)? builder;
+  final bool inTab;
 
   @override
   Widget build(BuildContext context) {
     final scale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.6);
+    // Таб горимд хөвөгч доод нав (утсан дээр) агуулгыг дарахгүй байх зай.
+    final bottom = inTab && !Breakpoints.isWide(context)
+        ? NavMetrics.bottomInset(context) + 16
+        : 40.0;
     return LayoutBuilder(builder: (context, box) {
       const pad = 20.0;
       const gap = 16.0;
@@ -112,7 +128,7 @@ class _Grid extends StatelessWidget {
         physics: builder == null
             ? const NeverScrollableScrollPhysics()
             : const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(pad, 8, pad, 40),
+        padding: EdgeInsets.fromLTRB(pad, 8, pad, bottom),
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: cols,
           mainAxisExtent: w + 8 + 86 * scale,
