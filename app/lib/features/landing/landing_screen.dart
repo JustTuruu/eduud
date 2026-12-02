@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/models.dart';
 import '../../core/theme/app_theme.dart';
+import '../../shared/app_nav_bar.dart' show Wordmark;
 import '../../shared/live_countdown_text.dart';
 import '../../shared/responsive.dart';
 import '../../shared/widgets.dart';
@@ -85,19 +86,7 @@ class _TopBar extends StatelessWidget {
       height: 56,
       child: Row(
         children: [
-          Text('E-Duud',
-              style: TextStyle(
-                  fontSize: 21,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.4,
-                  color: AppColors.ink)),
-          Container(
-            width: 6,
-            height: 6,
-            margin: const EdgeInsets.only(left: 3, top: 8),
-            decoration:
-                BoxDecoration(color: AppColors.accent, shape: BoxShape.circle),
-          ),
+          const Wordmark(),
           const Spacer(),
           TextButton(
             onPressed: () => context.push('/auth/login'),

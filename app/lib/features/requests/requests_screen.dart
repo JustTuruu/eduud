@@ -15,6 +15,7 @@ import '../../core/theme/app_theme.dart';
 import '../../shared/app_nav_bar.dart';
 import '../../shared/form_widgets.dart';
 import '../../shared/responsive.dart';
+import '../../shared/tab_header.dart';
 import '../../shared/widgets.dart';
 import '../wallet/sub_page.dart';
 import 'request_logic.dart';
@@ -177,7 +178,6 @@ class RequestsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final text = Theme.of(context).textTheme;
     final history = ref.watch(myRequestsProvider);
     final wide = Breakpoints.isWide(context);
     // Хөвөгч навын доор сүүлийн картын товч (жишээ нь «Засвар хүсэх») нуугдахгүй
@@ -193,12 +193,9 @@ class RequestsScreen extends ConsumerWidget {
           child: ListView(
             padding: EdgeInsets.fromLTRB(16, 12, 16, bottom),
             children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Text('Дуудлага зохион байгуулах',
-                    style: text.headlineMedium),
-              ),
-              const SizedBox(height: 4),
+              // Бусад таб (Нүүр, Профайл)-тай ижил том гарчиг.
+              const TabHeader(
+                  title: 'Зарах', padding: EdgeInsets.fromLTRB(4, 0, 4, 4)),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: Text(

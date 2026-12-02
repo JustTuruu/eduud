@@ -95,8 +95,8 @@ void main() {
       final wide = size.width >= 900;
       expect(find.byType(AppTopNav), wide ? findsOneWidget : findsNothing);
       expect(find.byType(AppNavBar), wide ? findsNothing : findsOneWidget);
-      // Гурван таб: Нүүр, Зохион байгуулах, Профайл (Данс/Ялалт Профайлаас орно).
-      for (final label in ['Нүүр', 'Зохион байгуулах', 'Профайл']) {
+      // Гурван таб: Нүүр, Зарах, Профайл (Данс/Ялалт Профайлаас орно).
+      for (final label in ['Нүүр', 'Зарах', 'Профайл']) {
         expect(find.text(label), findsWidgets);
       }
       expect(find.text('Данс'), findsNothing);

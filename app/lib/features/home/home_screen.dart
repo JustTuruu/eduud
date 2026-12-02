@@ -15,8 +15,8 @@ import '../../core/theme/app_theme.dart';
 import '../../shared/app_nav_bar.dart';
 import '../../shared/responsive.dart';
 import '../../shared/live_countdown_text.dart';
+import '../../shared/tab_header.dart';
 import '../../shared/widgets.dart';
-import '../auth/auth_controller.dart';
 import '../auction/consent_sheet.dart';
 import '../requests/requests_screen.dart' show openRequestForm;
 import 'auction_tiles.dart';
@@ -193,11 +193,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final wide = Breakpoints.isWide(context);
-    final user = ref.watch(authProvider).valueOrNull;
     final liveAsync = ref.watch(auctionListProvider('live'));
     liveAsync.whenData(_store.sync);
     final bottom = wide ? 40.0 : NavMetrics.bottomInset(context);
-    final text = Theme.of(context).textTheme;
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -212,23 +210,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
                 // iOS large title + эрхийн үлдэгдэл
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-                    child: Row(
-                      children: [
-                        Expanded(
-                            child: Text('Нүүр', style: text.headlineMedium)),
-                        // Өргөн дэлгэц дээр chip дээд навигацид байдаг.
-                        if (!wide && user != null)
-                          TokenBalanceChip(
-                            balance: user.balance,
-                            onTap: () => context.push('/wallet'),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
+                const SliverToBoxAdapter(child: TabHeader(title: 'Нүүр')),
                 SliverToBoxAdapter(
                   child: liveAsync.when(
                     loading: () => const _HeroSkeleton(),
@@ -1447,6 +1429,9 @@ class _AuctionRow extends ConsumerWidget {
     final scale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.6);
     final cardH = cardW + 8 + _tileTextH * scale;
 
+    // Хоосон жагсаалтад хэсгийг (гарчиг, "Бүгд" холбоос) бүхэлд нь нууна.
+    if (async.valueOrNull?.isEmpty ?? false) return const SizedBox.shrink();
+
     final Widget body = async.when(
       loading: () => SizedBox(
         height: cardH,
@@ -1480,17 +1465,6 @@ class _AuctionRow extends ConsumerWidget {
             ? a.startsAt.compareTo(b.startsAt)
             : b.endsAt.compareTo(a.endsAt));
         final shown = items.take(12).toList();
-        if (shown.isEmpty) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-            child: Text(
-              status == 'scheduled'
-                  ? 'Удахгүй эхлэх дуудлага алга'
-                  : 'Дууссан дуудлага алга',
-              style: TextStyle(fontSize: 15, color: AppColors.muted),
-            ),
-          );
-        }
         return SizedBox(
           height: cardH,
           child: ListView.builder(

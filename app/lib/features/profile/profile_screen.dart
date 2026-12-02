@@ -13,10 +13,85 @@ import '../../shared/invoice_sheet.dart' show showGlassSheet;
 import '../../shared/top_toast.dart';
 import '../../shared/validators.dart';
 import '../../shared/responsive.dart';
+import '../../shared/tab_header.dart';
 import '../../shared/widgets.dart';
 import '../auth/auth_controller.dart';
 import '../orders/orders_screen.dart' show ordersProvider;
 import '../wallet/sub_page.dart';
+
+/// Профайл ачаалж байх үеийн skeleton: avatar, хэтэвчийн карт, жагсаалтын мөрүүд.
+class _ProfileSkeleton extends StatelessWidget {
+  const _ProfileSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = Breakpoints.isWide(context);
+    final bottom = NavMetrics.bottomInset(context) + 24;
+    final person = const Row(children: [
+      Skeleton(height: 64, width: 64, radius: 32),
+      SizedBox(width: 16),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Skeleton(height: 20, width: 160),
+            SizedBox(height: 8),
+            Skeleton(height: 14, width: 100),
+          ],
+        ),
+      ),
+    ]);
+    const wallet = Skeleton(height: 132, radius: AppRadius.card);
+    final rows = Column(children: [
+      for (var i = 0; i < 5; i++) ...[
+        const Skeleton(height: 52, radius: 14),
+        const SizedBox(height: 10),
+      ],
+    ]);
+    final Widget body = wide
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 360,
+                child: Column(children: [
+                  person,
+                  const SizedBox(height: 20),
+                  wallet,
+                ]),
+              ),
+              const SizedBox(width: 32),
+              Expanded(child: rows),
+            ],
+          )
+        : Column(children: [
+            person,
+            const SizedBox(height: 20),
+            wallet,
+            const SizedBox(height: 28),
+            rows,
+          ]);
+    return Scaffold(
+      backgroundColor: AppColors.bg,
+      body: SafeArea(
+        bottom: false,
+        child: PageFrame(
+          maxWidth: wide ? 1040 : 720,
+          child: Column(children: [
+            const TabHeader(title: 'Профайл', showBalance: false),
+            Expanded(
+              child: SingleChildScrollView(
+                physics: const NeverScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(20, 8, 20, bottom),
+                child: body,
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
 
 /// Профайл — хүн, түүний эрх ба хожсон бараа, дараа нь тохиргооны жагсаалтууд.
 class ProfileScreen extends ConsumerWidget {
@@ -25,7 +100,7 @@ class ProfileScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authProvider).valueOrNull;
-    if (user == null) return const SizedBox.shrink();
+    if (user == null) return const _ProfileSkeleton();
     final due = ref
             .watch(ordersProvider)
             .valueOrNull
@@ -85,7 +160,13 @@ class ProfileScreen extends ConsumerWidget {
         seed: 'profile',
         child: SafeArea(
           bottom: false,
-          child: PageFrame(maxWidth: wide ? 1040 : 720, child: body),
+          child: PageFrame(
+            maxWidth: wide ? 1040 : 720,
+            child: Column(children: [
+              const TabHeader(title: 'Профайл', showBalance: false),
+              Expanded(child: body),
+            ]),
+          ),
         ),
       ),
     );

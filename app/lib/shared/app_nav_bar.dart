@@ -651,7 +651,7 @@ class AppTopNav extends StatelessWidget {
                 Expanded(
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: Wordmark(size: 20),
+                    child: Wordmark(),
                   ),
                 ),
                 _Glass(
@@ -679,22 +679,35 @@ class AppTopNav extends StatelessWidget {
   }
 }
 
-/// E-DUUD wordmark — нүүр, нэвтрэх, landing, дээд нав бүгд нэг хэлбэртэй.
+/// E-Duud wordmark + accent цэг — landing болон дээд нав нэг хэлбэртэй.
 class Wordmark extends StatelessWidget {
-  const Wordmark({super.key, this.size = 19, this.display, this.onTap});
+  const Wordmark({super.key, this.size = 21, this.onTap});
 
   final double size;
-  final TextStyle? display;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final style = (display ?? Theme.of(context).textTheme.displayMedium)
-        ?.copyWith(fontSize: size);
-    final mark = Text.rich(TextSpan(children: [
-      TextSpan(text: 'E-', style: style),
-      TextSpan(text: 'DUUD', style: style?.copyWith(color: AppColors.coral)),
-    ]));
+    final dot = size * 0.29;
+    final mark = Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('E-Duud',
+            style: TextStyle(
+                fontSize: size,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.4,
+                color: AppColors.ink)),
+        Container(
+          width: dot,
+          height: dot,
+          margin: EdgeInsets.only(left: size * 0.14, top: size * 0.4),
+          decoration:
+              BoxDecoration(color: AppColors.accent, shape: BoxShape.circle),
+        ),
+      ],
+    );
     if (onTap == null) return mark;
     return MouseRegion(
       cursor: SystemMouseCursors.click,

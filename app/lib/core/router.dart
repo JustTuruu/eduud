@@ -275,10 +275,8 @@ final routerProvider = Provider<GoRouter>((ref) {
 const _destinations = [
   NavDestination(icon: CupertinoIcons.house_fill, label: 'Нүүр'),
   NavDestination(icon: CupertinoIcons.bolt_fill, label: 'Явагдаж буй'),
-  NavDestination(
-      icon: CupertinoIcons.checkmark_seal_fill, label: 'Дууссан'),
-  NavDestination(
-      icon: CupertinoIcons.add_circled_solid, label: 'Зохион байгуулах'),
+  NavDestination(icon: CupertinoIcons.checkmark_seal_fill, label: 'Дууссан'),
+  NavDestination(icon: CupertinoIcons.add_circled_solid, label: 'Зарах'),
   NavDestination(
       icon: CupertinoIcons.person_crop_circle_fill, label: 'Профайл'),
 ];
