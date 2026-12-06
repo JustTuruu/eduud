@@ -20,6 +20,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import mn.eduud.auctions.AuctionLogic.Rejection;
 import mn.eduud.auctions.AuctionLogic.Snapshot;
+import mn.eduud.auctions.AuctionLogic.TokenSplit;
 import mn.eduud.buynow.BuyNowRules;
 import mn.eduud.common.Ids;
 import mn.eduud.common.Rows;
@@ -160,7 +161,7 @@ public class BidProcessor {
         new TreeSet<>(batch.stream().map(i -> i.cmd().auctionId()).toList()).toArray(String[]::new);
     Map<String, Snapshot> auctions = new HashMap<>();
     db.sql(
-            "SELECT id, status, starts_at, ends_at, current_price, increment, soft_close_sec, extend_sec,"
+            "SELECT id, status, starts_at, ends_at, current_price, increment, soft_close_sec, extend_sec, bid_token_cost,"
                 + " hard_close_at, last_bidder_id, bid_count, seller_id, rounds::text AS rounds FROM auctions WHERE id = ANY(?) ORDER BY id FOR UPDATE")
         .param(auctionIds)
         .query(rows.camel())
@@ -210,7 +211,8 @@ public class BidProcessor {
         rejection = Rejection.NOT_FOUND;
       } else {
         rejection = AuctionLogic.validateBid(a, c.userId(), receivedAt);
-        if (rejection == null && !AuctionLogic.hasTokens(balances.getOrDefault(c.userId(), 0), bonuses.getOrDefault(c.userId(), 0))) {
+        if (rejection == null && !AuctionLogic.hasTokens(
+                balances.getOrDefault(c.userId(), 0), bonuses.getOrDefault(c.userId(), 0), a.bidTokenCost)) {
           rejection = Rejection.NO_TOKENS;
         }
       }
@@ -228,15 +230,14 @@ public class BidProcessor {
       a.endsAt = newEndsAt;
       a.lastBidderId = c.userId();
       a.bidCount += 1;
-      // Урамшууллын эрхийг түрүүлж зарцуулна, дууссаны дараа төлбөртэй эрхийг
-      boolean bonusBid = AuctionLogic.spendsBonus(bonuses.get(c.userId()));
-      if (bonusBid) {
-        bonuses.put(c.userId(), bonuses.get(c.userId()) - 1);
-      } else {
-        balances.put(c.userId(), balances.get(c.userId()) - 1);
-        // Төлбөртэй санал бүр 1 оноо (урамшууллын санал тоологдохгүй) — ижил batch wallet UPDATE-д бичигдэнэ
-        spentPoints.merge(c.userId(), 1, Integer::sum);
-      }
+      // Урамшууллын эрхийг түрүүлж зарцуулна, үлдэхийг төлбөртэй эрхээс хасна
+      int cost = a.bidTokenCost;
+      TokenSplit split = AuctionLogic.splitCost(bonuses.get(c.userId()), cost);
+      boolean bonusBid = split.paid() == 0;
+      bonuses.put(c.userId(), bonuses.get(c.userId()) - split.bonus());
+      balances.put(c.userId(), balances.get(c.userId()) - split.paid());
+      // Төлбөртэй эрх бүр 1 оноо (урамшууллын эрх тоологдохгүй) — ижил batch wallet UPDATE-д бичигдэнэ
+      if (split.paid() > 0) spentPoints.merge(c.userId(), split.paid(), Integer::sum);
       int balance = balances.get(c.userId());
       int bonus = bonuses.get(c.userId());
       // bids.created_at нь TIMESTAMP(3) — DB-д дугуйрахгүй, socket payload-той ижил байхаар мс хүртэл тайрна
@@ -254,11 +255,18 @@ public class BidProcessor {
             Rows.ts(receivedAt),
             in.partition(),
             in.offset(),
-            bonusBid
+            bonusBid,
+            cost,
+            split.bonus()
           });
       ledgerRows.add(
           new Object[] {
-            Ids.uuid(), c.userId(), c.bidId(), "Санал: " + a.currentPrice + "₮" + (bonusBid ? " (урамшууллын эрх)" : ""), Rows.ts(now)
+            Ids.uuid(),
+            c.userId(),
+            -cost,
+            c.bidId(),
+            "Санал: " + a.currentPrice + "₮ (" + cost + " эрх" + (split.bonus() > 0 ? ", урамшуулал " + split.bonus() : "") + ")",
+            Rows.ts(now)
           });
       requestRows.add(requestRow(in, "ACCEPTED", null, now));
       outcomes.add(
@@ -279,12 +287,12 @@ public class BidProcessor {
     // 5. Batch бичилт
     if (!bidRows.isEmpty()) {
       jdbc.batchUpdate(
-          "INSERT INTO bids (id, auction_id, user_id, price, created_at, received_at, kafka_partition, kafka_offset, bonus)"
-              + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          "INSERT INTO bids (id, auction_id, user_id, price, created_at, received_at, kafka_partition, kafka_offset, bonus, tokens, bonus_tokens)"
+              + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
           bidRows);
       jdbc.batchUpdate(
           "INSERT INTO token_transactions (id, user_id, amount, type, ref_id, note, created_at)"
-              + " VALUES (?, ?, -1, 'bid', ?, ?, ?)",
+              + " VALUES (?, ?, ?, 'bid', ?, ?, ?)",
           ledgerRows);
     }
     List<Object[]> walletUpdates = new ArrayList<>();

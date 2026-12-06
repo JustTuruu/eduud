@@ -35,6 +35,7 @@ Future<bool> ensureAuctionConsent(
   BuildContext context,
   WidgetRef ref, {
   required String auctionId,
+  int? bidTokenCost,
 }) async {
   final userId = ref.read(authProvider).valueOrNull?.id;
   if (userId == null) return true; // нэвтрээгүй бол өөр урсгал барина
@@ -42,7 +43,7 @@ Future<bool> ensureAuctionConsent(
   if (!context.mounted) return false;
   final ok = await showPeekDialog<bool>(
     context,
-    builder: (_) => const ConsentSheet(),
+    builder: (_) => ConsentSheet(bidTokenCost: bidTokenCost),
   );
   if (ok != true) return false;
   await rememberAuctionConsent(userId, auctionId);
@@ -51,7 +52,10 @@ Future<bool> ensureAuctionConsent(
 
 /// "Оролцохын өмнө" дүрмийн popup карт. Зөвшөөрөл тэмдэглэтэл "Оролцох" идэвхгүй.
 class ConsentSheet extends StatefulWidget {
-  const ConsentSheet({super.key});
+  const ConsentSheet({super.key, this.bidTokenCost});
+
+  /// Нэг саналын эрхийн тоо; мэдэгдэхгүй (жагсаалтаас) бол ерөнхий текст.
+  final int? bidTokenCost;
 
   @override
   State<ConsentSheet> createState() => _ConsentSheetState();
@@ -65,7 +69,9 @@ class _ConsentSheetState extends State<ConsentSheet> {
   @override
   Widget build(BuildContext context) {
     final rules = <(IconData, String)>[
-      (LucideIcons.ticket, 'Санал бүр 1 эрх зарцуулна'),
+      (LucideIcons.ticket, widget.bidTokenCost == null
+          ? 'Санал бүр дуудлагад заасан тооны эрх зарцуулна'
+          : 'Санал бүр ${widget.bidTokenCost} эрх зарцуулна'),
       (LucideIcons.trendingUp, 'Санал бүр үнийг +1…+5₮ өсгөнө'),
       (LucideIcons.clock, 'Сүүлийн санал ялна'),
       (LucideIcons.wallet, 'Ялвал $payDeadlineHours цагт төлнө'),

@@ -52,11 +52,12 @@ public class SettlementService {
     if (a == null || a.get("sellerId") == null) return;
     Map<String, Object> c =
         db.sql(
-                "SELECT count(*) AS total, count(*) FILTER (WHERE NOT bonus) AS paid,"
-                    + " count(*) FILTER (WHERE bonus) AS bonus FROM bids WHERE auction_id = ?")
+                "SELECT coalesce(sum(tokens), 0) AS total, coalesce(sum(tokens - bonus_tokens), 0) AS paid,"
+                    + " coalesce(sum(bonus_tokens), 0) AS bonus FROM bids WHERE auction_id = ?")
             .param(auctionId)
             .query(rows.camel())
             .single();
+    // total_bids/paid_bids/bonus_bids баганууд одоо ЭРХИЙН нэгжээр (саналын тоо × саналын үнэ), v = нэг эрхийн үнэ
     long total = ((Number) c.get("total")).longValue();
     long paid = ((Number) c.get("paid")).longValue();
     long bonus = ((Number) c.get("bonus")).longValue();

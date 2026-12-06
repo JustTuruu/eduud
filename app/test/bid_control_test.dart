@@ -48,6 +48,33 @@ void main() {
     expect(sent, 3);
   });
 
+  testWidgets('саналын үнэ > 1 бол товчид харагдаж, үлдэгдэл хүрэхгүй бол цэнэглэнэ',
+      (tester) async {
+    await tester.pumpWidget(_host(BidControl(
+      meId: 'u1',
+      balance: 3,
+      bidTokenCost: 3,
+      error: null,
+      busy: false,
+      onBid: () {},
+      onLogin: () {},
+      onTopUp: () {},
+    )));
+    expect(find.text('Үнэ илгээх · +1₮ · 3 эрх'), findsOneWidget);
+
+    await tester.pumpWidget(_host(BidControl(
+      meId: 'u1',
+      balance: 2,
+      bidTokenCost: 3,
+      error: null,
+      busy: false,
+      onBid: () {},
+      onLogin: () {},
+      onTopUp: () {},
+    )));
+    expect(find.text('Эрх цэнэглэх'), findsOneWidget);
+  });
+
   testWidgets('зочинд зөвхөн "Нэвтэрч оролцох" товч', (tester) async {
     await tester.pumpWidget(_host(BidControl(
       meId: null,

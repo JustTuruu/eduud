@@ -5,6 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('popup: эрхийн тоо мэдэгдэж байвал бодит тоог харуулна',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: const Scaffold(body: ConsentSheet(bidTokenCost: 3)),
+    ));
+    expect(find.textContaining('Санал бүр 3 эрх зарцуулна'), findsOneWidget);
+  });
+
   testWidgets('popup: "Оролцох" зөвшөөрөл тэмдэглэтэл идэвхгүй',
       (tester) async {
     bool? result;
@@ -30,7 +39,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Оролцохын өмнө'), findsOneWidget);
-    expect(find.textContaining('Санал бүр 1 эрх зарцуулна'), findsOneWidget);
+    expect(find.textContaining('Санал бүр дуудлагад заасан тооны эрх'), findsOneWidget);
     expect(find.textContaining('+1…+5₮'), findsOneWidget);
     // Идэвхгүй үед товч дарагдахгүй
     await tester.tap(find.text('Оролцох'));

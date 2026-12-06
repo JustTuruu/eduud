@@ -264,6 +264,9 @@ class AuctionDetail {
   final int extendSec;
   final DateTime? hardCloseAt;
 
+  /// Нэг саналд зарцуулах эрхийн тоо (хуучин дуудлагад 1).
+  final int bidTokenCost;
+
   /// Шатуудын хуваарь (байхгүй бол null — хуучин soft-close дүрэм).
   final List<AuctionRound>? rounds;
 
@@ -293,6 +296,7 @@ class AuctionDetail {
     this.softCloseSec = 0,
     this.extendSec = 0,
     this.hardCloseAt,
+    this.bidTokenCost = 1,
     this.rounds,
     this.sellerId,
     this.bidValueMnt,
@@ -330,6 +334,7 @@ class AuctionDetail {
         hardCloseAt: j['hardCloseAt'] == null
             ? null
             : DateTime.parse(j['hardCloseAt'] as String),
+        bidTokenCost: ((j['bidTokenCost'] as num?)?.toInt() ?? 1).clamp(1, 100),
         rounds: parseRounds(j['rounds']),
         sellerId: j['sellerId'] as String?,
         bidValueMnt: (j['bidValueMnt'] as num?)?.toInt(),
@@ -361,6 +366,7 @@ class AuctionDetail {
         softCloseSec: softCloseSec,
         extendSec: extendSec,
         hardCloseAt: hardCloseAt,
+        bidTokenCost: bidTokenCost,
         rounds: rounds,
         sellerId: sellerId,
         bidValueMnt: bidValueMnt,

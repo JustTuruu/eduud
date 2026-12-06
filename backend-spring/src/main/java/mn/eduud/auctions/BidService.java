@@ -90,7 +90,7 @@ public class BidService {
   private void precheck(BidCommand cmd) {
     Map<String, Object> r =
         db.sql(
-                "SELECT a.status, a.starts_at, a.ends_at, a.last_bidder_id, a.seller_id,"
+                "SELECT a.status, a.starts_at, a.ends_at, a.last_bidder_id, a.seller_id, a.bid_token_cost,"
                     + " (SELECT balance FROM wallets WHERE user_id = ?) AS balance,"
                     + " (SELECT bonus_tokens FROM wallets WHERE user_id = ?) AS bonus_tokens"
                     + " FROM auctions a WHERE a.id = ?")
@@ -104,12 +104,13 @@ public class BidService {
     s.endsAt = (Instant) r.get("endsAt");
     s.lastBidderId = (String) r.get("lastBidderId");
     s.sellerId = (String) r.get("sellerId");
+    s.bidTokenCost = Math.max(1, ((Number) r.get("bidTokenCost")).intValue());
     Rejection rej = AuctionLogic.validateBid(s, cmd.userId(), Instant.ofEpochMilli(cmd.receivedAtMs()));
     if (rej != null) throw ApiException.badRequest(rej.message);
     Object balance = r.get("balance");
     Object bonus = r.get("bonusTokens");
     if (balance == null
-        || !AuctionLogic.hasTokens(((Number) balance).intValue(), bonus == null ? 0 : ((Number) bonus).intValue())) {
+        || !AuctionLogic.hasTokens(((Number) balance).intValue(), bonus == null ? 0 : ((Number) bonus).intValue(), s.bidTokenCost)) {
       throw ApiException.badRequest(Rejection.NO_TOKENS.message);
     }
   }

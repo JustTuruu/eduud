@@ -258,7 +258,7 @@ public class RequestTermsService {
     Map<String, Map<String, Object>> byRequest = new HashMap<>();
     db.sql(
             "SELECT a.request_id, a.id, a.status::text AS status, a.title, a.starts_at, a.ends_at, a.hard_close_at,"
-                + " a.start_price, a.increment, a.seller_share_pct, a.guarantee_mnt, a.bid_value_mnt, a.buy_now_price, a.bid_count,"
+                + " a.start_price, a.increment, a.seller_share_pct, a.guarantee_mnt, a.bid_value_mnt, a.buy_now_price, a.bid_token_cost, a.bid_count,"
                 + " a.current_price, a.category_id, s.auction_id AS settlement_auction_id, s.seller_payout_mnt,"
                 + " s.payout_status, s.paid_at, s.payout_note, s.seller_bid_share_mnt, s.guarantee_topup_mnt,"
                 + " s.final_price_collected, s.total_bids"
@@ -286,15 +286,17 @@ public class RequestTermsService {
     long g = num(a.get("guaranteeMnt")).longValue();
     long startPrice = num(a.get("startPrice")).longValue();
     int increment = num(a.get("increment")).intValue();
-    long bidCount = num(a.get("bidCount")).longValue();
+    int tokensPerBid = Math.max(1, num(a.get("bidTokenCost")).intValue());
+    // Саналын үнэ зөвхөн draft үед өөрчлөгдөх тул bid_count × үнэ = зарцуулсан эрх
+    long bidCount = num(a.get("bidCount")).longValue() * tokensPerBid;
 
     List<Map<String, Object>> estimates = new ArrayList<>();
-    for (long n : ESTIMATE_BIDS) estimates.add(estimateRow("fixed", n, share, v, g, startPrice, increment));
+    for (long n : ESTIMATE_BIDS) estimates.add(estimateRow("fixed", n, share, v, g, startPrice, increment, tokensPerBid));
     String categoryId = (String) a.get("categoryId");
     if (categoryId != null) {
       Long avg = categoryAvg.computeIfAbsent(categoryId, this::categoryAverageBids);
       if (avg != null && avg > 0) {
-        estimates.add(estimateRow("categoryAverage", avg, share, v, g, startPrice, increment));
+        estimates.add(estimateRow("categoryAverage", avg, share, v, g, startPrice, increment, tokensPerBid));
       }
     }
 
@@ -328,6 +330,7 @@ public class RequestTermsService {
     o.put("sellerSharePct", share);
     o.put("guaranteeMnt", g);
     o.put("buyNowPrice", a.get("buyNowPrice"));
+    o.put("bidTokenCost", tokensPerBid);
     o.put("bidValueMnt", v);
     o.put("bidCount", a.get("bidCount"));
     o.put("currentPrice", a.get("currentPrice"));
@@ -338,10 +341,10 @@ public class RequestTermsService {
   }
 
   private Map<String, Object> estimateRow(
-      String kind, long bids, int share, int v, long g, long startPrice, int increment) {
+      String kind, long bids, int share, int v, long g, long startPrice, int increment, int tokensPerBid) {
     RevenueRules.Estimate e =
         RevenueRules.estimate(
-            bids, share, v, g, startPrice, increment, props.revenue().paymentFeePct(), props.revenue().vatPct());
+            bids, share, v, g, startPrice, increment, tokensPerBid, props.revenue().paymentFeePct(), props.revenue().vatPct());
     Map<String, Object> m = new LinkedHashMap<>();
     m.put("kind", kind);
     m.put("bids", e.bids());
@@ -354,7 +357,7 @@ public class RequestTermsService {
   private Long categoryAverageBids(String categoryId) {
     Map<String, Object> r =
         db.sql(
-                "SELECT count(*) AS n, avg(s.total_bids) AS avg_bids FROM auction_settlements s"
+                "SELECT count(*) AS n, avg(s.total_bids::numeric / a.bid_token_cost) AS avg_bids FROM auction_settlements s"
                     + " JOIN auctions a ON a.id = s.auction_id WHERE a.category_id = ?")
             .param(categoryId)
             .query(rows.camel())

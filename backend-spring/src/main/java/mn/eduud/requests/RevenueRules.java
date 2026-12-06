@@ -96,10 +96,7 @@ public final class RevenueRules {
   /** Таамагласан N-д тохирох эцсийн үнэ, эзний дүн, платформын цэвэр орлого. */
   public record Estimate(long bids, long finalPriceMnt, long sellerPayoutMnt, long platformNetMnt) {}
 
-  /**
-   * Таамаглал (нөхцөлийн дэлгэц): N санал ирвэл эцсийн үнэ ≈ startPrice + N·increment гэж үзэж,
-   * бүх санал төлбөртэй, ялагч эцсийн үнийг бүтнээр төлнө гэж тооцно.
-   */
+  /** Нэг санал = 1 эрх гэж үзсэн таамаглал (tokensPerBid = 1). */
   public static Estimate estimate(
       long totalBids,
       int sharePct,
@@ -109,9 +106,28 @@ public final class RevenueRules {
       int incrementMnt,
       double paymentFeePct,
       double vatPct) {
+    return estimate(totalBids, sharePct, bidValueMnt, guaranteeMnt, startPrice, incrementMnt, 1, paymentFeePct, vatPct);
+  }
+
+  /**
+   * Таамаглал (нөхцөлийн дэлгэц): N санал ирвэл эцсийн үнэ ≈ startPrice + N·increment гэж үзэж,
+   * бүх санал төлбөртэй, ялагч эцсийн үнийг бүтнээр төлнө гэж тооцно. Орлого нь саналын тоо биш
+   * ЭРХИЙН тоогоор (N · tokensPerBid) бодогдоно; үнэ саналаар өснө.
+   */
+  public static Estimate estimate(
+      long totalBids,
+      int sharePct,
+      int bidValueMnt,
+      long guaranteeMnt,
+      long startPrice,
+      int incrementMnt,
+      int tokensPerBid,
+      double paymentFeePct,
+      double vatPct) {
     long finalPrice = startPrice + totalBids * Math.max(0, incrementMnt);
-    long payout = sellerPayout(totalBids, sharePct, bidValueMnt, finalPrice, guaranteeMnt);
-    long net = platformNet(totalBids, bidValueMnt, finalPrice, payout, paymentFeePct, vatPct);
+    long tokens = totalBids * Math.max(1, tokensPerBid);
+    long payout = sellerPayout(tokens, sharePct, bidValueMnt, finalPrice, guaranteeMnt);
+    long net = platformNet(tokens, bidValueMnt, finalPrice, payout, paymentFeePct, vatPct);
     return new Estimate(totalBids, finalPrice, payout, net);
   }
 

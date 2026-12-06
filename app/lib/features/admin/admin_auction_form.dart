@@ -99,6 +99,7 @@ class _AuctionFormState extends ConsumerState<AuctionForm> {
   late final _inc = TextEditingController(text: '100');
   late final _soft = TextEditingController(text: '30');
   late final _extend = TextEditingController(text: '30');
+  late final _bidCost = TextEditingController(text: '1');
   late final _share = TextEditingController(text: '40');
   late final _guarantee = TextEditingController(text: '0');
   final _buyNow = TextEditingController();
@@ -149,6 +150,7 @@ class _AuctionFormState extends ConsumerState<AuctionForm> {
     if (wanted > 0) _target.text = '$wanted';
     _soft.text = '${jInt(a, 'softCloseSec')}';
     _extend.text = '${jInt(a, 'extendSec')}';
+    _bidCost.text = '${jInt(a, 'bidTokenCost') > 0 ? jInt(a, 'bidTokenCost') : 1}';
     _start = DateTime.tryParse(jStr(a, 'startsAt'))?.toLocal();
     _end = DateTime.tryParse(jStr(a, 'endsAt'))?.toLocal();
     _hardClose = DateTime.tryParse(jStr(a, 'hardCloseAt'))?.toLocal();
@@ -181,6 +183,7 @@ class _AuctionFormState extends ConsumerState<AuctionForm> {
       _inc,
       _soft,
       _extend,
+      _bidCost,
       _share,
       _guarantee,
       _buyNow,
@@ -237,6 +240,10 @@ class _AuctionFormState extends ConsumerState<AuctionForm> {
     if (soft == null || ext == null || soft < 0 || ext < 0) {
       return 'Сунгалтын секундийг зөв бичнэ үү.';
     }
+    final bidCost = int.tryParse(_bidCost.text.trim());
+    if (bidCost == null || bidCost < 1 || bidCost > 100) {
+      return 'Саналын үнэ 1-100 эрх байна.';
+    }
     final share = int.tryParse(_share.text.trim());
     if (share == null || share < 20 || share > 60) {
       return 'Эзний хувь 20-60% хооронд байна.';
@@ -245,6 +252,7 @@ class _AuctionFormState extends ConsumerState<AuctionForm> {
     if (guarantee == null || guarantee < 0) {
       return 'Баталгаат дүнг зөв бичнэ үү (0 эсвэл их).';
     }
+    body['bidTokenCost'] = bidCost;
     body['sellerSharePct'] = share;
     body['guaranteeMnt'] = guarantee;
     final buyNowText = _buyNow.text.trim();
@@ -473,6 +481,10 @@ class _AuctionFormState extends ConsumerState<AuctionForm> {
             child: TextField(
                 controller: _inc, keyboardType: TextInputType.number)),
       ),
+      FieldLabel('Саналын үнэ (эрх)',
+          hint: 'Нэг санал зарцуулах эрхийн тоо (1-100)',
+          child: TextField(
+              controller: _bidCost, keyboardType: TextInputType.number)),
       const Divider(),
       const SizedBox(height: 14),
       _two(

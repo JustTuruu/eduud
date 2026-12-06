@@ -171,6 +171,15 @@ class RevenueRulesTest {
   }
 
   @Test
+  void estimate_tokensPerBidScalesRevenueNotPrice() {
+    Estimate one = RevenueRules.estimate(1000, 40, V, 0, 0, 2, 1, 1, 10);
+    Estimate three = RevenueRules.estimate(1000, 40, V, 0, 0, 2, 3, 1, 10);
+    assertThat(three.finalPriceMnt()).isEqualTo(one.finalPriceMnt());
+    assertThat(three.sellerPayoutMnt()).isEqualTo(RevenueRules.sellerBidShare(3000, 40, V) + three.finalPriceMnt());
+    assertThat(three.sellerPayoutMnt()).isGreaterThan(one.sellerPayoutMnt());
+  }
+
+  @Test
   void sharePctValidated_20to60() {
     assertThat(RevenueRules.validateSharePct(20)).isEqualTo(20);
     assertThat(RevenueRules.validateSharePct(60)).isEqualTo(60);

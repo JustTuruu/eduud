@@ -140,7 +140,7 @@ class AuctionDetailController
     if (st is int) _serverOffsetMs = st - DateTime.now().millisecondsSinceEpoch;
   }
 
-  /// [step] — сонгосон үнийн алхам (1..5 ₮); 1 эрх зарцуулж, үнэ зөвхөн step-ээр өснө.
+  /// [step] — сонгосон үнийн алхам (1..5 ₮); дуудлагад заасан тооны эрх зарцуулж, үнэ зөвхөн step-ээр өснө.
   Future<void> placeBid({int step = 1}) async {
     await ref
         .read(dioProvider)
@@ -195,6 +195,10 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen> {
       context,
       ref,
       auctionId: widget.auctionId,
+      bidTokenCost: ref
+          .read(auctionDetailProvider(widget.auctionId))
+          .valueOrNull
+          ?.bidTokenCost,
     );
     if (ok && mounted) setState(() => _consented = true);
   }
@@ -211,6 +215,10 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen> {
       context,
       ref,
       auctionId: widget.auctionId,
+      bidTokenCost: ref
+          .read(auctionDetailProvider(widget.auctionId))
+          .valueOrNull
+          ?.bidTokenCost,
     );
     if (!ok || !mounted) return;
     setState(() {
@@ -280,6 +288,7 @@ class _AuctionDetailScreenState extends ConsumerState<AuctionDetailScreen> {
               ? BidControl(
                   meId: me?.id,
                   balance: me?.balance ?? 0,
+                  bidTokenCost: a.bidTokenCost,
                   consented: _consented,
                   onJoin: _join,
                   error: _bidError,
@@ -1354,6 +1363,7 @@ class BidControl extends StatelessWidget {
   const BidControl({
     required this.meId,
     required this.balance,
+    this.bidTokenCost = 1,
     required this.error,
     required this.busy,
     required this.onBid,
@@ -1367,6 +1377,9 @@ class BidControl extends StatelessWidget {
 
   final String? meId;
   final int balance;
+
+  /// Нэг саналд зарцуулах эрх; үлдэгдэл үүнээс бага бол «Эрх цэнэглэх».
+  final int bidTokenCost;
   final String? error;
   final bool busy;
   final VoidCallback onBid;
@@ -1383,7 +1396,7 @@ class BidControl extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final guest = meId == null;
-    final noBalance = !guest && balance <= 0;
+    final noBalance = !guest && balance < bidTokenCost;
     final needsJoin = !guest && !noBalance && consented != true;
     final showSteps = !guest && !noBalance && !needsJoin;
 
@@ -1391,7 +1404,8 @@ class BidControl extends StatelessWidget {
     if (showSteps) {
       control = _FusedBidControl(
         step: step,
-        label: 'Үнэ илгээх · +${formatMnt(step)}',
+        label: 'Үнэ илгээх · +${formatMnt(step)}'
+            '${bidTokenCost > 1 ? ' · $bidTokenCost эрх' : ''}',
         busy: busy,
         onStep: (v) => onStep?.call(v),
         onBid: onBid,

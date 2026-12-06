@@ -32,7 +32,7 @@ public class AuctionsService {
       "a.id, a.title, a.description, a.images, a.start_price, a.increment, a.soft_close_sec, a.extend_sec,"
           + " a.hard_close_at, a.starts_at, a.ends_at, a.current_price, a.bid_count, a.last_bidder_id, a.status,"
           + " a.created_by AS created_by_id, a.created_at, a.updated_at, a.rounds,"
-          + " a.category_id, c.name AS category_name, a.seller_id, a.buy_now_price";
+          + " a.category_id, c.name AS category_name, a.seller_id, a.buy_now_price, a.bid_token_cost";
 
   private final JdbcClient db;
   private final Rows rows;
@@ -83,7 +83,7 @@ public class AuctionsService {
     }
     var q =
         db.sql(
-            "SELECT a.id, a.title, a.images, a.increment, a.current_price, a.bid_count, a.starts_at, a.ends_at, a.status, a.rounds, a.category_id, c.name AS category_name, a.buy_now_price, "
+            "SELECT a.id, a.title, a.images, a.increment, a.current_price, a.bid_count, a.starts_at, a.ends_at, a.status, a.rounds, a.category_id, c.name AS category_name, a.buy_now_price, a.bid_token_cost, "
                 + bidValueColumn
                 + ", "
                 + LAST_BIDDER_JSON
@@ -134,7 +134,7 @@ public class AuctionsService {
   public Map<String, Object> myCredit(String auctionId, String userId) {
     Map<String, Object> r =
         db.sql(
-                "SELECT (SELECT count(*) FROM bids WHERE auction_id = ? AND user_id = ? AND NOT bonus) AS paid_tokens,"
+                "SELECT (SELECT COALESCE(sum(tokens - bonus_tokens), 0) FROM bids WHERE auction_id = ? AND user_id = ?) AS paid_tokens,"
                     + " COALESCE((SELECT sum(amount) FROM credit_transactions"
                     + "   WHERE user_id = ? AND auction_id = ? AND kind = 'earned'), 0) AS credit_mnt")
             .params(auctionId, userId, userId, auctionId)

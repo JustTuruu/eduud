@@ -37,13 +37,13 @@ public class CreditService {
 
   /**
    * Дуудлага дуусахад ялагчаас бусад оролцогч бүрт төлбөртэй эрхийн зарцуулалтаар кредит олгоно.
-   * Урамшууллын (bonus) санал тоологдохгүй. Idempotent: (user_id, auction_id) 'earned' unique
+   * Урамшууллын (bonus) эрх тоологдохгүй (төлбөртэй эрх = tokens - bonus_tokens). Idempotent: (user_id, auction_id) 'earned' unique
    * индекс + ON CONFLICT DO NOTHING — хоёр дахь удаад wallet өөрчлөгдөхгүй.
    * Wallet-уудыг user_id-ийн дарааллаар шинэчилнэ (BidProcessor-той deadlock-гүй).
    */
   public List<Earned> awardForAuction(String auctionId, String winnerId) {
     Map<String, Integer> paid = new TreeMap<>();
-    db.sql("SELECT user_id, count(*) AS n FROM bids WHERE auction_id = ? AND NOT bonus GROUP BY user_id")
+    db.sql("SELECT user_id, sum(tokens - bonus_tokens) AS n FROM bids WHERE auction_id = ? GROUP BY user_id")
         .param(auctionId)
         .query(rows.camel())
         .list()

@@ -265,7 +265,7 @@ class _HowItWorks extends StatelessWidget {
 
   static const _steps = [
     (CupertinoIcons.person_crop_circle, 'Бүртгүүлнэ', 'Утасны дугаараар'),
-    (CupertinoIcons.hand_raised_fill, 'Оролцоно', 'Санал бүр 1 эрх'),
+    (CupertinoIcons.hand_raised_fill, 'Оролцоно', 'Санал бүр тогтсон эрх'),
     (CupertinoIcons.gift_fill, 'Бараагаа авна', 'Сүүлийн санал ялна'),
   ];
 

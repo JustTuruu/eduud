@@ -52,7 +52,7 @@ public class AdminController {
 
   /** auctions-ийн бүх багана + lastBidder {id,name} + order (Prisma include). */
   private static final String ADMIN_AUCTION_SELECT =
-      "SELECT a.id, a.title, a.description, a.images, a.start_price, a.increment, a.soft_close_sec, a.extend_sec,"
+      "SELECT a.id, a.title, a.description, a.images, a.start_price, a.increment, a.soft_close_sec, a.extend_sec, a.bid_token_cost,"
           + " a.hard_close_at, a.starts_at, a.ends_at, a.current_price, a.bid_count, a.last_bidder_id, a.status,"
           + " a.request_id, a.seller_id, a.seller_share_pct, a.guarantee_mnt, a.bid_value_mnt, a.buy_now_price, r.status::text AS request_status, r.start_price AS request_start_price, r.buy_now_price AS request_buy_now_price,"
           + " a.created_by AS created_by_id, a.created_at, a.updated_at, a.rounds, a.category_id, c.name AS category_name,"
@@ -106,6 +106,8 @@ public class AdminController {
       @NotNull @Min(1) @Max(1000000) Integer increment,
       @NotNull @Min(0) @Max(3600) Integer softCloseSec,
       @NotNull @Min(0) @Max(3600) Integer extendSec,
+      /** Нэг саналд зарцуулах эрхийн тоо (1..100), байхгүй бол 1 */
+      Integer bidTokenCost,
       Instant hardCloseAt,
       @NotNull Instant startsAt,
       @NotNull Instant endsAt,
@@ -126,6 +128,8 @@ public class AdminController {
       @Min(1) @Max(1000000) Integer increment,
       @Min(0) @Max(3600) Integer softCloseSec,
       @Min(0) @Max(3600) Integer extendSec,
+      /** Нэг саналд зарцуулах эрхийн тоо (1..100); байхгүй бол өөрчлөхгүй */
+      Integer bidTokenCost,
       Instant hardCloseAt,
       Instant startsAt,
       Instant endsAt,
@@ -182,6 +186,7 @@ public class AdminController {
         RevenueRules.validateSharePct(
             dto.sellerSharePct() == null ? props.revenue().defaultSellerSharePct() : dto.sellerSharePct());
     long guarantee = RevenueRules.validateGuarantee(dto.guaranteeMnt() == null ? 0L : dto.guaranteeMnt().longValue());
+    int bidTokenCost = validateBidTokenCost(dto.bidTokenCost() == null ? 1 : dto.bidTokenCost());
     Integer buyNowPrice = BuyNowRules.validatePrice(dto.buyNowPrice() == null ? null : dto.buyNowPrice().longValue());
     if (buyNowPrice != null && buyNowPrice <= dto.startPrice()) {
       throw ApiException.badRequest("Шууд авах үнэ эхлэх үнээс их байх ёстой.");
@@ -212,8 +217,8 @@ public class AdminController {
     db.sql(
             "INSERT INTO auctions (id, title, description, images, start_price, increment, soft_close_sec, extend_sec,"
                 + " hard_close_at, starts_at, ends_at, current_price, status, created_by, updated_at, rounds, category_id, request_id,"
-                + " seller_id, seller_share_pct, guarantee_mnt, bid_value_mnt, buy_now_price)"
-                + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, now(), CAST(? AS jsonb), ?, ?, ?, ?, ?, ?, ?)")
+                + " seller_id, seller_share_pct, guarantee_mnt, bid_value_mnt, buy_now_price, bid_token_cost)"
+                + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, now(), CAST(? AS jsonb), ?, ?, ?, ?, ?, ?, ?, ?)")
         .params(
             id,
             dto.title(),
@@ -235,7 +240,8 @@ public class AdminController {
             sharePct,
             guarantee,
             props.revenue().bidValueMnt(),
-            buyNowPrice)
+            buyNowPrice,
+            bidTokenCost)
         .update();
         });
     return auctionRow(id);
@@ -258,6 +264,7 @@ public class AdminController {
     Integer guarantee =
         dto.guaranteeMnt() == null ? null : (int) RevenueRules.validateGuarantee(dto.guaranteeMnt().longValue());
     if (dto.rounds() != null) AuctionRounds.validate(dto.rounds());
+    final Integer bidTokenCost = dto.bidTokenCost() == null ? null : validateBidTokenCost(dto.bidTokenCost());
     // 0 = «шууд авах» үнийг устгана; null = өөрчлөхгүй
     final boolean clearBuyNow = dto.buyNowPrice() != null && dto.buyNowPrice() == 0;
     final Integer buyNowPrice =
@@ -319,6 +326,7 @@ public class AdminController {
           set(sets, params, "increment", dto.increment());
           set(sets, params, "soft_close_sec", dto.softCloseSec());
           set(sets, params, "extend_sec", dto.extendSec());
+          set(sets, params, "bid_token_cost", bidTokenCost);
           set(sets, params, "hard_close_at", Rows.ts(dto.hardCloseAt()));
           set(sets, params, "seller_share_pct", sharePct);
           set(sets, params, "guarantee_mnt", guarantee);
@@ -354,6 +362,12 @@ public class AdminController {
           }
         });
     return auctionRow(auctionId);
+  }
+
+  /** Нэг саналд зарцуулах эрхийн тоо 1..100 эсэхийг шалгана. */
+  private static int validateBidTokenCost(int cost) {
+    if (cost < 1 || cost > 100) throw ApiException.badRequest("Саналын үнэ 1-100 эрх байх ёстой.");
+    return cost;
   }
 
   /** Эзний зөвшөөрсөн нөхцөлийн талбар одоогийн утгаасаа бодитоор өөрчлөгдсөн эсэх. */
@@ -410,7 +424,7 @@ public class AdminController {
   private Map<String, Object> auctionRow(String id) {
     Map<String, Object> row =
         db.sql(
-            "SELECT a.id, a.title, a.description, a.images, a.start_price, a.increment, a.soft_close_sec, a.extend_sec,"
+            "SELECT a.id, a.title, a.description, a.images, a.start_price, a.increment, a.soft_close_sec, a.extend_sec, a.bid_token_cost,"
                 + " a.hard_close_at, a.starts_at, a.ends_at, a.current_price, a.bid_count, a.last_bidder_id, a.status,"
                 + " a.request_id, a.seller_id, a.seller_share_pct, a.guarantee_mnt, a.bid_value_mnt, a.buy_now_price,"
                 + " a.created_by AS created_by_id, a.created_at, a.updated_at, a.rounds, a.category_id,"

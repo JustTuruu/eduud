@@ -198,17 +198,42 @@ class AuctionLogicTest {
 
   @Test
   void hasTokensCountsPaidAndBonus() {
-    assertThat(AuctionLogic.hasTokens(0, 0)).isFalse();
-    assertThat(AuctionLogic.hasTokens(1, 0)).isTrue();
-    assertThat(AuctionLogic.hasTokens(0, 1)).isTrue();
-    assertThat(AuctionLogic.hasTokens(0, 5)).isTrue();
+    assertThat(AuctionLogic.hasTokens(0, 0, 1)).isFalse();
+    assertThat(AuctionLogic.hasTokens(1, 0, 1)).isTrue();
+    assertThat(AuctionLogic.hasTokens(0, 1, 1)).isTrue();
+    assertThat(AuctionLogic.hasTokens(0, 5, 1)).isTrue();
   }
 
   @Test
-  void bonusTokensSpentBeforePaid() {
-    assertThat(AuctionLogic.spendsBonus(3)).isTrue();
-    assertThat(AuctionLogic.spendsBonus(1)).isTrue();
-    assertThat(AuctionLogic.spendsBonus(0)).isFalse();
+  void hasTokensComparesSumAgainstCost() {
+    assertThat(AuctionLogic.hasTokens(2, 0, 3)).isFalse();
+    assertThat(AuctionLogic.hasTokens(1, 1, 3)).isFalse();
+    assertThat(AuctionLogic.hasTokens(2, 1, 3)).isTrue();
+    assertThat(AuctionLogic.hasTokens(0, 3, 3)).isTrue();
+    assertThat(AuctionLogic.hasTokens(3, 0, 3)).isTrue();
+  }
+
+  @Test
+  void splitCostAllBonus() {
+    assertThat(AuctionLogic.splitCost(5, 3)).isEqualTo(new AuctionLogic.TokenSplit(3, 0));
+    assertThat(AuctionLogic.splitCost(3, 3)).isEqualTo(new AuctionLogic.TokenSplit(3, 0));
+  }
+
+  @Test
+  void splitCostMixedSpendsBonusFirst() {
+    assertThat(AuctionLogic.splitCost(2, 5)).isEqualTo(new AuctionLogic.TokenSplit(2, 3));
+  }
+
+  @Test
+  void splitCostAllPaid() {
+    assertThat(AuctionLogic.splitCost(0, 4)).isEqualTo(new AuctionLogic.TokenSplit(0, 4));
+  }
+
+  @Test
+  void splitCostWithCostOne() {
+    assertThat(AuctionLogic.splitCost(3, 1)).isEqualTo(new AuctionLogic.TokenSplit(1, 0));
+    assertThat(AuctionLogic.splitCost(1, 1)).isEqualTo(new AuctionLogic.TokenSplit(1, 0));
+    assertThat(AuctionLogic.splitCost(0, 1)).isEqualTo(new AuctionLogic.TokenSplit(0, 1));
   }
 
   @Test
