@@ -670,6 +670,9 @@ class OwnerAuction {
   /// «Шууд авах» үнэ (нөхцөлийн нэг хэсэг); байхгүй бол null.
   final int? buyNowPrice;
   final int bidValueMnt;
+
+  /// Нэг саналд зарцуулах эрхийн тоо (N).
+  final int bidTokenCost;
   final int bidCount;
   final int currentPrice;
   final List<PayoutEstimate> estimates;
@@ -689,6 +692,7 @@ class OwnerAuction {
     this.guaranteeMnt = 0,
     this.buyNowPrice,
     this.bidValueMnt = 650,
+    this.bidTokenCost = 1,
     this.bidCount = 0,
     this.currentPrice = 0,
     this.estimates = const [],
@@ -712,6 +716,7 @@ class OwnerAuction {
         guaranteeMnt: _num(j['guaranteeMnt']),
         buyNowPrice: j['buyNowPrice'] == null ? null : _num(j['buyNowPrice']),
         bidValueMnt: j['bidValueMnt'] == null ? 650 : _num(j['bidValueMnt']),
+        bidTokenCost: j['bidTokenCost'] == null ? 1 : _num(j['bidTokenCost']),
         bidCount: _num(j['bidCount']),
         currentPrice: _num(j['currentPrice']),
         estimates: [

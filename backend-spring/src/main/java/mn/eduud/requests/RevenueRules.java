@@ -80,13 +80,21 @@ public final class RevenueRules {
     return Math.round(net) - sellerPayoutMnt;
   }
 
+  /** Нэг санал = 1 эрх гэж үзсэн break-even (tokensPerBid = 1). */
+  public static long breakEvenBids(long targetMnt, int sharePct, int bidValueMnt, int incrementMnt) {
+    return breakEvenBids(targetMnt, sharePct, bidValueMnt, incrementMnt, 1);
+  }
+
   /**
    * Зорилтот дүнд (target) хүрэхэд шаардлагатай саналын тоо:
-   * {@code N* = ceil(target / (s/100·v + increment))}. Бүхэл тоон арифметик (нарийвчлал алдахгүй).
+   * {@code N* = ceil(target / (s/100·v·tokensPerBid + increment))}. Нэг санал tokensPerBid эрх зарцуулдаг тул
+   * эзний хувь эрхийн тоогоор үржигдэнэ. Бүхэл тоон арифметик (нарийвчлал алдахгүй).
    */
-  public static long breakEvenBids(long targetMnt, int sharePct, int bidValueMnt, int incrementMnt) {
+  public static long breakEvenBids(
+      long targetMnt, int sharePct, int bidValueMnt, int incrementMnt, int tokensPerBid) {
     if (targetMnt <= 0) return 0;
-    long perBidHundredths = sharePct * (long) bidValueMnt + 100L * Math.max(0, incrementMnt);
+    long perBidHundredths =
+        sharePct * (long) bidValueMnt * Math.max(1, tokensPerBid) + 100L * Math.max(0, incrementMnt);
     if (perBidHundredths <= 0) {
       throw ApiException.badRequest("Нэг саналын дүн 0 байна, тооцоолох боломжгүй.");
     }

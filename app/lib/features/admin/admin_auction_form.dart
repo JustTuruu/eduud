@@ -150,7 +150,8 @@ class _AuctionFormState extends ConsumerState<AuctionForm> {
     if (wanted > 0) _target.text = '$wanted';
     _soft.text = '${jInt(a, 'softCloseSec')}';
     _extend.text = '${jInt(a, 'extendSec')}';
-    _bidCost.text = '${jInt(a, 'bidTokenCost') > 0 ? jInt(a, 'bidTokenCost') : 1}';
+    _bidCost.text =
+        '${jInt(a, 'bidTokenCost') > 0 ? jInt(a, 'bidTokenCost') : 1}';
     _start = DateTime.tryParse(jStr(a, 'startsAt'))?.toLocal();
     _end = DateTime.tryParse(jStr(a, 'endsAt'))?.toLocal();
     _hardClose = DateTime.tryParse(jStr(a, 'hardCloseAt'))?.toLocal();
@@ -363,12 +364,14 @@ class _AuctionFormState extends ConsumerState<AuctionForm> {
     if (ok) Navigator.pop(context);
   }
 
-  /// Эзний хүссэн дүнд хүрэх саналын тоо: N* = ceil(зорилт / (s·v/100 + алхам)).
+  /// Эзний хүссэн дүнд хүрэх саналын тоо: N* = ceil(зорилт / (s·v·N/100 + алхам)).
   Widget _breakEven() {
     final share = int.tryParse(_share.text.trim()) ?? 40;
     final inc = int.tryParse(_inc.text.trim()) ?? 0;
     final target = int.tryParse(_target.text.trim()) ?? 0;
-    final n = breakEvenBids(target: target, sharePct: share, incrementMnt: inc);
+    final cost = int.tryParse(_bidCost.text.trim()) ?? 1;
+    final n = breakEvenBids(
+        target: target, sharePct: share, incrementMnt: inc, tokensPerBid: cost);
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
@@ -388,7 +391,7 @@ class _AuctionFormState extends ConsumerState<AuctionForm> {
             n == null || n == 0
                 ? 'Хүссэн үнээ бичвэл шаардлагатай саналын тоо гарна.'
                 : 'Хүрэхэд ≈ ${fmtInt(n)} санал хэрэгтэй '
-                    '(${bidShareFormula(share, kBidValueMnt)} + алхам ${fmtMnt(inc)})',
+                    '(${bidShareFormula(share, kBidValueMnt, tokensPerBid: cost)} + алхам ${fmtMnt(inc)})',
             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
       ]),
     );
@@ -484,7 +487,9 @@ class _AuctionFormState extends ConsumerState<AuctionForm> {
       FieldLabel('Саналын үнэ (эрх)',
           hint: 'Нэг санал зарцуулах эрхийн тоо (1-100)',
           child: TextField(
-              controller: _bidCost, keyboardType: TextInputType.number)),
+              controller: _bidCost,
+              onChanged: (_) => setState(() {}),
+              keyboardType: TextInputType.number)),
       const Divider(),
       const SizedBox(height: 14),
       _two(

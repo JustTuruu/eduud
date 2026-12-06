@@ -12,27 +12,39 @@ final _grp = NumberFormat('#,###', 'en');
 /// 1 250 000₮ хэлбэрээр (мянгатын таслалтай).
 String mntText(num amount) => '${_grp.format(amount.round())}₮';
 
-/// Нэг саналаас эзэнд ногдох дүн (₮) = s·v/100 (бутархай байж болно).
-double perBidShareMnt(int sharePct, int bidValueMnt) =>
-    sharePct * bidValueMnt / 100;
+/// Нэг саналаас эзэнд ногдох дүн (₮) = s·v·N/100 (бутархай байж болно).
+/// N = нэг саналд зарцуулах эрхийн тоо (анхдагч 1).
+double perBidShareMnt(int sharePct, int bidValueMnt, {int tokensPerBid = 1}) =>
+    sharePct * bidValueMnt * _tokens(tokensPerBid) / 100;
+
+int _tokens(int n) => n < 1 ? 1 : n;
 
 /// 260 эсвэл 214.5 — бүхэл бол цэг үгүй.
-String perBidShareText(int sharePct, int bidValueMnt) {
-  final v = perBidShareMnt(sharePct, bidValueMnt);
+String perBidShareText(int sharePct, int bidValueMnt, {int tokensPerBid = 1}) {
+  final v = perBidShareMnt(sharePct, bidValueMnt, tokensPerBid: tokensPerBid);
   return v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
 }
 
-/// "Санал бүрээс танд: 40% × 650₮ = 260₮".
-String bidShareFormula(int sharePct, int bidValueMnt) =>
-    'Санал бүрээс танд: $sharePct% × ${mntText(bidValueMnt)} = '
-    '${perBidShareText(sharePct, bidValueMnt)}₮';
+/// "40% × 650₮" (N = 1) эсвэл "40% × 650₮ × 3 эрх" (N > 1) — томьёоны зүүн тал.
+String _shareTerms(int sharePct, int bidValueMnt, int tokensPerBid) {
+  final n = _tokens(tokensPerBid);
+  final base = '$sharePct% × ${mntText(bidValueMnt)}';
+  return n > 1 ? '$base × $n эрх' : base;
+}
 
-/// "Танд: 40% × 650₮ = 260₮/санал" — хэрэглэгчийн дэлгэцийн товч мөр.
-String agreedShareText(int sharePct, int bidValueMnt) =>
-    'Танд: $sharePct% × ${mntText(bidValueMnt)} = '
-    '${perBidShareText(sharePct, bidValueMnt)}₮/санал';
+/// "Санал бүрээс танд: 40% × 650₮ = 260₮"; N > 1 бол
+/// "Санал бүрээс танд: 40% × 650₮ × 3 эрх = 780₮".
+String bidShareFormula(int sharePct, int bidValueMnt, {int tokensPerBid = 1}) =>
+    'Санал бүрээс танд: ${_shareTerms(sharePct, bidValueMnt, tokensPerBid)} = '
+    '${perBidShareText(sharePct, bidValueMnt, tokensPerBid: tokensPerBid)}₮';
 
-/// Зорилтот дүнд хүрэх саналын тоо: N* = ceil(target / (s·v/100 + алхам)).
+/// "Танд: 40% × 650₮ = 260₮/санал" — хэрэглэгчийн дэлгэцийн товч мөр;
+/// N > 1 бол "Танд: 40% × 650₮ × 3 эрх = 780₮/санал".
+String agreedShareText(int sharePct, int bidValueMnt, {int tokensPerBid = 1}) =>
+    'Танд: ${_shareTerms(sharePct, bidValueMnt, tokensPerBid)} = '
+    '${perBidShareText(sharePct, bidValueMnt, tokensPerBid: tokensPerBid)}₮/санал';
+
+/// Зорилтот дүнд хүрэх саналын тоо: N* = ceil(target / (s·v·N/100 + алхам)).
 /// Бүхэл тоон арифметик (backend breakEvenBids). Зорилт ≤ 0 бол 0;
 /// нэг саналын дүн 0 бол null.
 int? breakEvenBids({
@@ -40,10 +52,11 @@ int? breakEvenBids({
   required int sharePct,
   required int incrementMnt,
   int bidValueMnt = kBidValueMnt,
+  int tokensPerBid = 1,
 }) {
   if (target <= 0) return 0;
-  final perBidHundredths =
-      sharePct * bidValueMnt + 100 * (incrementMnt < 0 ? 0 : incrementMnt);
+  final perBidHundredths = sharePct * bidValueMnt * _tokens(tokensPerBid) +
+      100 * (incrementMnt < 0 ? 0 : incrementMnt);
   if (perBidHundredths <= 0) return null;
   return (target * 100 + perBidHundredths - 1) ~/ perBidHundredths;
 }
@@ -58,7 +71,8 @@ String? desiredPriceText(AuctionRequest r, OwnerAuction a) {
       target: price,
       sharePct: a.sellerSharePct,
       incrementMnt: a.increment,
-      bidValueMnt: a.bidValueMnt);
+      bidValueMnt: a.bidValueMnt,
+      tokensPerBid: a.bidTokenCost);
   if (n == null || n <= 0) return null;
   return 'Хүссэн дүнд: ≈ ${_grp.format(n)} санал';
 }

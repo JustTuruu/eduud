@@ -299,7 +299,7 @@ public class AdminController {
           Map<String, Object> cur =
               db.sql(
                       "SELECT status::text AS status, start_price, increment, starts_at, ends_at, hard_close_at,"
-                          + " rounds::text AS rounds, seller_share_pct, guarantee_mnt, buy_now_price FROM auctions WHERE id = ? FOR UPDATE")
+                          + " rounds::text AS rounds, seller_share_pct, guarantee_mnt, buy_now_price, bid_token_cost FROM auctions WHERE id = ? FOR UPDATE")
                   .param(auctionId)
                   .query(rows.camel())
                   .single();
@@ -382,6 +382,8 @@ public class AdminController {
     if (clearBuyNow ? cur.get("buyNowPrice") != null : differs(buyNowPrice, cur.get("buyNowPrice"))) return true;
     if (differs(sharePct, cur.get("sellerSharePct"))) return true;
     if (differs(guarantee, cur.get("guaranteeMnt"))) return true;
+    // Нэг саналын эрхийн тоо (N) өөрчлөгдвөл эзний санал бүрээс авах бодит орлого (s·v·N) өөрчлөгдөнө
+    if (differs(dto.bidTokenCost(), cur.get("bidTokenCost"))) return true;
     if (differs(dto.startPrice(), cur.get("startPrice"))) return true;
     if (differs(dto.increment(), cur.get("increment"))) return true;
     if (dto.hardCloseAt() != null

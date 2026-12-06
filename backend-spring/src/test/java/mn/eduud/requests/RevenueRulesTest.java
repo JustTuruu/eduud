@@ -134,6 +134,15 @@ class RevenueRulesTest {
   }
 
   @Test
+  void breakEven_withTokensPerBid() {
+    // N = 3: нэг саналд 40% · 650 · 3 = 780 + 2 = 782
+    assertThat(RevenueRules.breakEvenBids(782_000, 40, V, 2, 3)).isEqualTo(1000);
+    assertThat(RevenueRules.breakEvenBids(782_001, 40, V, 2, 3)).isEqualTo(1001);
+    // N = 1 нь хуучин overload-той ижил
+    assertThat(RevenueRules.breakEvenBids(700_000, 40, V, 2, 1)).isEqualTo(2672);
+  }
+
+  @Test
   void breakEven_nonPositiveTargetIsZero() {
     assertThat(RevenueRules.breakEvenBids(0, 40, V, 2)).isZero();
     assertThat(RevenueRules.breakEvenBids(-5, 40, V, 2)).isZero();

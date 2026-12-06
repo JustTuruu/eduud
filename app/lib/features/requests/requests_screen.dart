@@ -623,7 +623,9 @@ class _TermsCard extends StatelessWidget {
         row('Эхлэх үнэ', mntText(a.startPrice)),
         row('Үнийн алхам', mntText(a.increment)),
         const Divider(height: 20),
-        Text(agreedShareText(a.sellerSharePct, a.bidValueMnt),
+        Text(
+            agreedShareText(a.sellerSharePct, a.bidValueMnt,
+                tokensPerBid: a.bidTokenCost),
             style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
@@ -708,7 +710,9 @@ class _AgreedTerms extends StatelessWidget {
                 fontWeight: FontWeight.w600,
                 color: AppColors.muted)),
         const SizedBox(height: 4),
-        Text(agreedShareText(a.sellerSharePct, a.bidValueMnt),
+        Text(
+            agreedShareText(a.sellerSharePct, a.bidValueMnt,
+                tokensPerBid: a.bidTokenCost),
             style: style.copyWith(fontWeight: FontWeight.w600)),
         if (a.guaranteeMnt > 0)
           Text('Баталгаат доод дүн: ${mntText(a.guaranteeMnt)}', style: style),

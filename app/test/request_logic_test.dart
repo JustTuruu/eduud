@@ -15,6 +15,28 @@ Map<String, dynamic> _reqJson(String status, {Map<String, dynamic>? auction}) =>
     };
 
 void main() {
+  group('tokensPerBid (N = 3)', () {
+    test('formula, share text and break-even', () {
+      expect(perBidShareText(40, 650, tokensPerBid: 3), '780');
+      expect(bidShareFormula(40, 650, tokensPerBid: 3),
+          'Санал бүрээс танд: 40% × 650₮ × 3 эрх = 780₮');
+      expect(agreedShareText(40, 650, tokensPerBid: 3),
+          'Танд: 40% × 650₮ × 3 эрх = 780₮/санал');
+      // N = 1 өөрчлөгдөөгүй
+      expect(agreedShareText(40, 650, tokensPerBid: 1),
+          'Танд: 40% × 650₮ = 260₮/санал');
+      // 782 000 / (780 + 2) = 1000 яг
+      expect(
+          breakEvenBids(
+              target: 782000, sharePct: 40, incrementMnt: 2, tokensPerBid: 3),
+          1000);
+      expect(
+          breakEvenBids(
+              target: 782001, sharePct: 40, incrementMnt: 2, tokensPerBid: 3),
+          1001);
+    });
+  });
+
   group('breakEvenBids', () {
     test('ceil(target / (s*v/100 + алхам))', () {
       // 40% * 650 = 260 + 2 = 262; 700000 / 262 = 2671.8 -> 2672
