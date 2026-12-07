@@ -1,0 +1,31 @@
+# Анхааруулгын дүрмүүд (Prometheus UI -> Alerts хэсэгт харагдана)
+groups:
+  - name: eduud
+    rules:
+      - alert: BidProcessingSlow
+        # bids.end_to_end нь client-side quantile (histogram биш) тул quantile label-ыг шууд ашиглана
+        expr: max(bids_end_to_end_seconds{quantile="0.95"}) > 0.5
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Саналын боловсруулалт удаашралтай"
+          description: "Саналын end-to-end p95 хугацаа 30 секундээс дээш хугацаанд 0.5с-аас хэтэрлээ (одоо {{ $value }}с)."
+
+      - alert: HighBidErrorRate
+        expr: sum(rate(bids_received_total{outcome="error"}[1m])) / sum(rate(bids_received_total[1m])) > 0.05
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Саналын алдааны хувь өндөр"
+          description: "Сүүлийн 1 минутад саналын 5%-иас илүү нь алдаатай (5xx) дууссан (одоо {{ $value | humanizePercentage }})."
+
+      - alert: BackendDown
+        expr: up{job="eduud-backend"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Backend унтарсан"
+          description: "eduud-backend target 30 секундээс дээш хугацаанд хариу өгөхгүй байна."

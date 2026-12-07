@@ -56,6 +56,10 @@ management:
   metrics:
     tags:
       application: eduud-backend-spring
+    distribution:
+      # Grafana-д HTTP хүлээлтийн p95-ыг histogram_quantile-аар тооцоолно
+      percentiles-histogram:
+        http.server.requests: true
 
 app:
   jwt:

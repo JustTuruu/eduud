@@ -43,18 +43,21 @@ public class BidService {
   private final BidProcessor processor;
   private final KafkaTemplate<String, BidCommand> kafka;
   private final AppProperties.Bid cfg;
+  private final BidMetrics metrics;
 
   public BidService(
       JdbcClient db,
       Rows rows,
       BidProcessor processor,
       ObjectProvider<KafkaTemplate<String, BidCommand>> kafka,
-      AppProperties props) {
+      AppProperties props,
+      BidMetrics metrics) {
     this.db = db;
     this.rows = rows;
     this.processor = processor;
     this.kafka = kafka.getIfAvailable();
     this.cfg = props.bid();
+    this.metrics = metrics;
   }
 
   public ResponseEntity<Map<String, Object>> placeBid(String auctionId, String userId, Integer step) {
@@ -62,7 +65,19 @@ public class BidService {
     BidCommand cmd =
         new BidCommand(
             Ids.uuid(), auctionId, userId, System.currentTimeMillis(), BidCommand.SCHEMA_VERSION, step);
-    return cfg.isKafka() ? enqueue(cmd) : direct(cmd);
+    String mode = cfg.isKafka() ? "kafka" : "direct";
+    long start = System.nanoTime();
+    try {
+      ResponseEntity<Map<String, Object>> res = cfg.isKafka() ? enqueue(cmd) : direct(cmd);
+      metrics.record(mode, cfg.isKafka() ? "queued" : "accepted", start);
+      return res;
+    } catch (ApiException e) {
+      metrics.record(mode, e.status().is4xxClientError() ? "rejected" : "error", start);
+      throw e;
+    } catch (RuntimeException e) {
+      metrics.record(mode, "error", start);
+      throw e;
+    }
   }
 
   // ---------- Kafka горим ----------

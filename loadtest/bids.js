@@ -3,7 +3,7 @@
 // Орчны хувьсагч (run.sh дамжуулна):
 //   BASE_URL     http://localhost:3100
 //   AUCTION_IDS  таслалаар тусгаарласан auction id-ууд (seed-loadtest-ийн гаралт)
-//   PROFILE      ramp (анхдагч) | hot
+//   PROFILE      ramp (анхдагч) | hot | demo (monitoring/load.sh: 5->30->80->150->10 rps, ~4 мин)
 //   BID_MODE     kafka | direct  (хүлээгдэх HTTP статус: 202 | 200)
 //   RESULTS_DIR  summary JSON бичих хавтас
 //   USERS        нэвтрүүлэх хэрэглэгчийн тоо (анхдагч 300), утас 90100000+i
@@ -74,6 +74,25 @@ function buildScenarios() {
       },
     };
   }
+  if (PROFILE === 'demo') {
+    // Grafana-д үзүүлэх хөнгөн ачаалал: өсөлт -> тогтвортой -> оргил (spike) -> буурна
+    return {
+      bids: {
+        executor: 'ramping-arrival-rate',
+        startRate: 5, timeUnit: '1s',
+        preAllocatedVUs: 50, maxVUs: 300,
+        stages: [
+          { target: 30, duration: '1m' },
+          { target: 80, duration: '10s' },
+          { target: 80, duration: '1m' },
+          { target: 150, duration: '10s' },
+          { target: 150, duration: '30s' },
+          { target: 10, duration: '10s' },
+          { target: 10, duration: '1m' },
+        ],
+      },
+    };
+  }
   return {
     bids: {
       executor: 'ramping-arrival-rate',
@@ -132,7 +151,7 @@ export function setup() {
 }
 
 function stageOf(startMs) {
-  if (SMOKE || PROFILE === 'hot') return 's1';
+  if (SMOKE || PROFILE === 'hot' || PROFILE === 'demo') return 's1';
   const t = (Date.now() - startMs) / 1000;
   const idx = Math.min(RAMP_LEVELS.length - 1, Math.floor(t / (STAGE_SEC + RAMP_SEC)));
   return `s${idx + 1}`;

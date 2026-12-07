@@ -1,0 +1,9 @@
+﻿Үзүүлэлт,Утга,Нэгж,Ангилал,Тайлбар
+Deployment Frequency,0.58,deploy/өдөр,High,7 хоногт 4.0 deploy
+Lead Time for Changes (медиан),20.29,цаг,High,Ангиллыг медианаар тодорхойлно
+Lead Time for Changes (дундаж),22.10,цаг,,
+Change Failure Rate,25.0,%,High,3 / 12 deploy амжилтгүй
+Time to Restore Service (медиан),2.58,цаг,High,3 сэргээгдсэн failure
+Time to Restore Service (дундаж),3.83,цаг,,
+Нийт deploy,12,ш,,
+Хугацаа,20.8,хоног,,2026-11-02 .. 2026-11-23

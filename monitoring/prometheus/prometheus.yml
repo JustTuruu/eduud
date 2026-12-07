@@ -1,0 +1,18 @@
+# Prometheus тохиргоо: 5 секунд тутамд backend-ийн метрикийг татна (scrape).
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+rule_files:
+  - alerts.yml
+
+scrape_configs:
+  # Spring Boot Actuator + Micrometer exporter
+  - job_name: eduud-backend
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["backend:3000"]
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
