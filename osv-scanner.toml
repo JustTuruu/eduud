@@ -10,3 +10,8 @@ reason = "SSE fragment rendering (ModelAndView + SSE) — төсөл SSE/fragmen
 id = "GHSA-pc63-qcmh-9cmg"
 ignoreUntil = 2027-03-01
 reason = "XsltView — төсөл REST JSON API бөгөөд view resolver/XSLT ашигладаггүй. Засвар зөвхөн Spring 7 (Boot 4)-д."
+
+[[IgnoredVulns]]
+id = "GHSA-549f-4rpc-3rw9"
+ignoreUntil = 2027-03-01
+reason = "EscapedErrors XSS — HTML escaping-тэй Errors-ийг view (JSP/Thymeleaf)-д рендерлэхэд л хамаатай. Төсөл зөвхөн JSON REST API; GlobalExceptionHandler-ийн BindingResult нь EscapedErrors биш, HTML рендерлэдэггүй. Open source засвар зөвхөн Spring 7.0.9 (Boot 4)-д."

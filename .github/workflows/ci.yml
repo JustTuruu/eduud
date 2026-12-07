@@ -73,9 +73,12 @@ jobs:
         working-directory: app
     steps:
       - uses: actions/checkout@v4
+      # Хувилбарыг тогтооно: шинэ stable-д `package:flutter/material.dart` deprecated болж
+      # flutter analyze info-гоор унадаг. Локал орчинтой (3.47.5) ижил байлгана.
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: 3.47.5
           cache: true
       - run: flutter pub get
       - name: Lint (flutter analyze)
