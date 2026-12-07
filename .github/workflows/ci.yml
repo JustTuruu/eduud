@@ -33,6 +33,38 @@ jobs:
           name: surefire-reports
           path: backend-spring/target/surefire-reports
 
+  sonar:
+    name: SonarQube Cloud
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend-spring
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Sonar-д blame/шинэ код тооцоход бүтэн түүх хэрэгтэй
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - uses: actions/cache@v4
+        with:
+          path: ~/.sonar/cache
+          key: ${{ runner.os }}-sonar
+      # SONAR_TOKEN байхгүй (Dependabot PR эсвэл secret нэмэгдээгүй) үед job унахгүй, алгасна
+      - name: SONAR_TOKEN шалгах
+        if: env.SONAR_TOKEN == ''
+        run: echo "SONAR_TOKEN тохируулаагүй тул SonarQube Cloud шинжилгээг алгаслаа."
+      # `test` нь jacoco.xml үүсгэнэ; token-г env-ээс plugin өөрөө уншина
+      - name: SonarQube Cloud шинжилгээ
+        if: env.SONAR_TOKEN != ''
+        run: mvn -B test org.sonarsource.scanner.maven:sonar-maven-plugin:sonar
+
   app:
     name: Flutter test
     runs-on: ubuntu-latest

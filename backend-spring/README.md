@@ -190,3 +190,13 @@ Admin: `buyNowPrice` (create/update; 0 = устгах) нь нөхцөлийн �
 
 Flutter апп `bid_placed`/`wallet_updated` event-ээр шинэчлэгддэг, bid-ийн хариуны
 body-г ашигладаггүй тул 202 хариу аппыг эвдэхгүй.
+
+## SonarQube Cloud
+
+CI-ийн `sonar` job (`.github/workflows/ci.yml`) нь `mvn test`-ээр unit test + JaCoCo coverage (`target/site/jacoco/jacoco.xml`)
+үүсгээд SonarQube Cloud руу шинжилгээ илгээнэ. Байгууллага `justturuu`, төсөл `JustTuruu_eduud`.
+
+- GitHub repo-д `SONAR_TOKEN` secret шаардлагатай (Settings → Secrets and variables → Actions). Байхгүй үед (жишээ нь Dependabot PR) job алгасаад амжилттай дуусна.
+- SonarCloud дээр **Automatic Analysis-ийг унтраах** ёстой (Administration → Analysis Method), үгүй бол CI шинжилгээтэй зөрчилдөнө.
+- Coverage болон quality gate-ийг https://sonarcloud.io дээрх төслийн хуудаснаас харна.
+- Локалаар ажиллуулах: `SONAR_TOKEN=... mvn test org.sonarsource.scanner.maven:sonar-maven-plugin:sonar`
