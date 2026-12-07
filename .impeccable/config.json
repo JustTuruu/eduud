@@ -29,6 +29,15 @@
         ],
         "createdAt": "2026-11-17T10:28:43.244Z",
         "reason": "Claude: canon decision card intentionally depicts the category standard (Inter)"
+      },
+      {
+        "rule": "marquee",
+        "value": "*",
+        "files": [
+          "app/web/index.html"
+        ],
+        "createdAt": "2026-12-02T03:52:06.033Z",
+        "reason": "Claude triage: splash loader progress bar (#splash .bar slide animation) while Flutter engine loads, not content marquee"
       }
     ]
   }

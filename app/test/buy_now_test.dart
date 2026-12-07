@@ -4,7 +4,12 @@ import 'package:eduud/features/requests/request_logic.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 BuyNowQuote quote(int points) {
-  const tiers = [(5, 50, 32500), (10, 150, 97500), (15, 300, 100000), (20, 500, 200000)];
+  const tiers = [
+    (5, 50, 32500),
+    (10, 150, 97500),
+    (15, 300, 100000),
+    (20, 500, 200000)
+  ];
   return BuyNowQuote.fromJson({
     'available': true,
     'price': 1000000,
@@ -73,8 +78,7 @@ void main() {
 
   group('display helpers', () {
     test('points hint shows next tier or max', () {
-      expect(
-          pointsHintText(null, const PointsTier(pct: 5, threshold: 50)),
+      expect(pointsHintText(null, const PointsTier(pct: 5, threshold: 50)),
           '5% · 50 оноо');
       expect(
           pointsHintText(const PointsTier(pct: 10, threshold: 150),

@@ -30,28 +30,28 @@
 
 ### 3. Лабын 8 алхам хаана хийгдсэн бэ
 
-| № | Алхам | Хаана | Юу гэж хэлэх |
-|---|---|---|---|
-| 1 | Docker Compose | `monitoring/docker-compose.yml` | postgres, kafka, backend, prometheus, grafana — 5 сервис нэг командаар асна |
-| 2 | Metrics endpoint | `/actuator/prometheus` | Spring Boot Actuator + Micrometer Prometheus registry. `/metrics`-ийн оронд Spring-ийн стандарт зам |
-| 3 | Prometheus тохиргоо | `monitoring/prometheus/prometheus.yml` | `backend:3000/actuator/prometheus`-ийг scrape target болгосон, 5с интервал |
-| 4 | Бүгдийг ажиллуулах | `docker-compose up -d --build` | |
-| 5 | Prometheus шалгах | http://localhost:9090/targets | `eduud-backend` target **UP** байгааг харуулна |
-| 6 | Grafana холбох | `monitoring/grafana/provisioning/datasources/` | Data source-ийг гараар биш, файлаар автоматаар холбосон (provisioning) |
-| 7 | Dashboard | `monitoring/grafana/dashboards/eduud.json` | 8 panel, мөн автоматаар ачаалагдана |
-| 8 | Alert | `monitoring/prometheus/alerts.yml` | 3 дүрэм |
+| №   | Алхам               | Хаана                                          | Юу гэж хэлэх                                                                                        |
+| --- | ------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| 1   | Docker Compose      | `monitoring/docker-compose.yml`                | postgres, kafka, backend, prometheus, grafana — 5 сервис нэг командаар асна                         |
+| 2   | Metrics endpoint    | `/actuator/prometheus`                         | Spring Boot Actuator + Micrometer Prometheus registry. `/metrics`-ийн оронд Spring-ийн стандарт зам |
+| 3   | Prometheus тохиргоо | `monitoring/prometheus/prometheus.yml`         | `backend:3000/actuator/prometheus`-ийг scrape target болгосон, 5с интервал                          |
+| 4   | Бүгдийг ажиллуулах  | `docker-compose up -d --build`                 |                                                                                                     |
+| 5   | Prometheus шалгах   | http://localhost:9090/targets                  | `eduud-backend` target **UP** байгааг харуулна                                                      |
+| 6   | Grafana холбох      | `monitoring/grafana/provisioning/datasources/` | Data source-ийг гараар биш, файлаар автоматаар холбосон (provisioning)                              |
+| 7   | Dashboard           | `monitoring/grafana/dashboards/eduud.json`     | 8 panel, мөн автоматаар ачаалагдана                                                                 |
+| 8   | Alert               | `monitoring/prometheus/alerts.yml`             | 3 дүрэм                                                                                             |
 
 ### 4. Цуглуулж буй метрикүүд (даалгавар: 2-оос доошгүй)
 
 Өөрсдөө нэмсэн (custom, бизнесийн) метрикүүд:
 
-| Метрик | Төрөл | Юуг хэмждэг |
-|---|---|---|
-| `bids_received_total{mode, outcome}` | Counter | Ирсэн санал. outcome: `queued` (Kafka-д орсон), `accepted`, `rejected` (4xx), `error` (5xx) |
-| `bids_request_seconds` | Timer (histogram) | Саналын хүсэлтийг боловсруулах хугацаа |
-| `auctions_live` | Gauge | Яг одоо явагдаж буй дуудлагын тоо |
-| `bids_processed_total{result}` | Counter | Kafka consumer-ийн шийдвэр: accepted / rejected / duplicate |
-| `bids_end_to_end_seconds` | Timer | Санал API-д ирснээс DB-д бичигдэх хүртэлх хугацаа (p50/p95/p99) |
+| Метрик                               | Төрөл             | Юуг хэмждэг                                                                                 |
+| ------------------------------------ | ----------------- | ------------------------------------------------------------------------------------------- |
+| `bids_received_total{mode, outcome}` | Counter           | Ирсэн санал. outcome: `queued` (Kafka-д орсон), `accepted`, `rejected` (4xx), `error` (5xx) |
+| `bids_request_seconds`               | Timer (histogram) | Саналын хүсэлтийг боловсруулах хугацаа                                                      |
+| `auctions_live`                      | Gauge             | Яг одоо явагдаж буй дуудлагын тоо                                                           |
+| `bids_processed_total{result}`       | Counter           | Kafka consumer-ийн шийдвэр: accepted / rejected / duplicate                                 |
+| `bids_end_to_end_seconds`            | Timer             | Санал API-д ирснээс DB-д бичигдэх хүртэлх хугацаа (p50/p95/p99)                             |
 
 Мөн Spring-ийн стандарт `http_server_requests_seconds` (HTTP хүсэлтийн тоо, хариу өгөх хугацаа).
 
@@ -72,11 +72,11 @@
 
 ### 6. Alert дүрмүүд
 
-| Alert | Нөхцөл | Утга учир |
-|---|---|---|
+| Alert               | Нөхцөл                                 | Утга учир                         |
+| ------------------- | -------------------------------------- | --------------------------------- |
 | `BidProcessingSlow` | end-to-end p95 > 0.5с, 30с үргэлжилбэл | Санал удаан боловсруулагдаж байна |
-| `HighBidErrorRate` | алдаатай санал > 5%, 1 мин үргэлжилбэл | Жишээ нь Kafka унасан (503) |
-| `BackendDown` | `up == 0`, 30с | Backend хариу өгөхгүй |
+| `HighBidErrorRate`  | алдаатай санал > 5%, 1 мин үргэлжилбэл | Жишээ нь Kafka унасан (503)       |
+| `BackendDown`       | `up == 0`, 30с                         | Backend хариу өгөхгүй             |
 
 `for:` хугацаа нь түр зуурын огцом өсөлтөд дуудлага (false alarm) өгөхгүйн тулд.
 
@@ -87,12 +87,12 @@
 
 Бодит үр дүн (2026-12-07, kafka горим):
 
-| Үзүүлэлт | Утга |
-|---|---|
-| Нийт санал | 13 449 |
-| Алдаа | 0 |
+| Үзүүлэлт       | Утга    |
+| -------------- | ------- |
+| Нийт санал     | 13 449  |
+| Алдаа          | 0       |
 | End-to-end p95 | ≈ 16 мс |
-| HTTP p95 | ≈ 12 мс |
+| HTTP p95       | ≈ 12 мс |
 
 Screenshot: [lab13/dashboard.jpg](lab13/dashboard.jpg) — график ачааллын дагуу өсөж, оргилд хүрээд буурч байгаа нь харагдана.
 
@@ -111,6 +111,7 @@ cd monitoring
 docker-compose up -d --build     # ~1 мин
 ./load.sh                        # seed + 4 мин ачаалал
 ```
+
 Нээх: http://localhost:3002 (admin/admin) → "E-Duud — Хяналтын самбар"; http://localhost:9090/targets, /alerts.
 Alert-ыг харуулах бол ачаалал явж байхад: `docker-compose stop kafka` → 1 минутын дараа `HighBidErrorRate` FIRING.
 Унтраах: `docker-compose down -v`.
@@ -125,12 +126,12 @@ Alert-ыг харуулах бол ачаалал явж байхад: `docker-c
 
 ### 2. DORA-ийн 4 үзүүлэлт
 
-| Үзүүлэлт | Асуулт | Томьёо |
-|---|---|---|
-| Deployment Frequency | Хэр олон deploy хийдэг вэ? | deploy тоо / хоног |
-| Lead Time for Changes | Код бичсэнээс production хүрэх хугацаа | deploy цаг − commit цаг (медиан) |
-| Change Failure Rate | Deploy-ийн хэдэн хувь нь асуудал үүсгэсэн бэ? | амжилтгүй deploy / нийт × 100% |
-| Time to Restore | Асуудлыг хэр хурдан зассан бэ? | засагдсан цаг − эвдэрсэн цаг (медиан) |
+| Үзүүлэлт              | Асуулт                                        | Томьёо                                |
+| --------------------- | --------------------------------------------- | ------------------------------------- |
+| Deployment Frequency  | Хэр олон deploy хийдэг вэ?                    | deploy тоо / хоног                    |
+| Lead Time for Changes | Код бичсэнээс production хүрэх хугацаа        | deploy цаг − commit цаг (медиан)      |
+| Change Failure Rate   | Deploy-ийн хэдэн хувь нь асуудал үүсгэсэн бэ? | амжилтгүй deploy / нийт × 100%        |
+| Time to Restore       | Асуудлыг хэр хурдан зассан бэ?                | засагдсан цаг − эвдэрсэн цаг (медиан) |
 
 Эхний 2 нь **хурд**, сүүлийн 2 нь **тогтвортой байдал**.
 
@@ -147,27 +148,28 @@ python3 dora/dora.py                       # git
 python3 dora/dora.py --source ci --out dora/out-ci
 python3 dora/dora.py --source sample --sample dora/sample_deployments.csv --out dora/out-sample
 ```
+
 Гаралт: `dora_summary.csv` (Excel/Google Sheets-д шууд нээгдэнэ), `deployments.csv`, `dora_report.md`.
 
 ### 4. Үр дүн ба ангилал
 
-| Үзүүлэлт | Git (71 deploy, 47 хоног) | CI (10 run) | Жишиг өгөгдөл |
-|---|---|---|---|
-| Deployment Frequency | 1.51/өдөр — **Elite** | 0.68/өдөр — High | 0.58/өдөр — High |
-| Lead Time (медиан) | 0 ц* — Elite | 0.05 ц — Elite | 20.3 ц — High |
-| Change Failure Rate | 12.7% — Elite | **90% — Low** | 25% — High |
-| Time to Restore (медиан) | 0.29 ц — Elite | сэргээгдээгүй | 2.6 ц — High |
+| Үзүүлэлт                 | Git (71 deploy, 47 хоног) | CI (10 run)      | Жишиг өгөгдөл    |
+| ------------------------ | ------------------------- | ---------------- | ---------------- |
+| Deployment Frequency     | 1.51/өдөр — **Elite**     | 0.68/өдөр — High | 0.58/өдөр — High |
+| Lead Time (медиан)       | 0 ц\* — Elite             | 0.05 ц — Elite   | 20.3 ц — High    |
+| Change Failure Rate      | 12.7% — Elite             | **90% — Low**    | 25% — High       |
+| Time to Restore (медиан) | 0.29 ц — Elite            | сэргээгдээгүй    | 2.6 ц — High     |
 
 \* main руу шууд push хийдэг тул commit = deploy, Lead Time бараг 0 — энэ нь бодит биш, хязгаарлалт.
 
 Ангиллын босго — 2021 Accelerate State of DevOps тайлан:
 
-| | Elite | High | Medium | Low |
-|---|---|---|---|---|
-| DF | өдөрт ≥1 | 7 хоногт ≥1 | сард ≥1 | сард <1 |
-| Lead Time | <1 цаг | ≤1 долоо хоног | ≤6 сар | >6 сар |
-| CFR | ≤15% | ≤30% | ≤45% | >45% |
-| TTR | <1 цаг | <1 өдөр | <1 долоо хоног | түүнээс их |
+|           | Elite    | High           | Medium         | Low        |
+| --------- | -------- | -------------- | -------------- | ---------- |
+| DF        | өдөрт ≥1 | 7 хоногт ≥1    | сард ≥1        | сард <1    |
+| Lead Time | <1 цаг   | ≤1 долоо хоног | ≤6 сар         | >6 сар     |
+| CFR       | ≤15%     | ≤30%           | ≤45%           | >45%       |
+| TTR       | <1 цаг   | <1 өдөр        | <1 долоо хоног | түүнээс их |
 
 ### 5. Гол дүгнэлт (заавал хэлэх)
 
@@ -185,13 +187,13 @@ python3 dora/dora.py --source sample --sample dora/sample_deployments.csv --out 
 
 ### 7. Action items (5)
 
-| № | Алхам | Сайжруулах DORA үзүүлэлт |
-|---|---|---|
-| 1 | main-д branch protection + PR, CI ногоон байж merge | CFR (90% → <15%) |
-| 2 | Conventional Commits (`feat:`/`fix:`) | CFR, TTR-ийн нарийвчлал |
-| 3 | Жижиг, нэг зорилготой PR | DF, Lead Time |
-| 4 | Tag-тай release, энгийн CD pipeline | DF, TTR |
-| 5 | k6 smoke шалгалтыг CI-д оруулах | CFR |
+| №   | Алхам                                               | Сайжруулах DORA үзүүлэлт |
+| --- | --------------------------------------------------- | ------------------------ |
+| 1   | main-д branch protection + PR, CI ногоон байж merge | CFR (90% → <15%)         |
+| 2   | Conventional Commits (`feat:`/`fix:`)               | CFR, TTR-ийн нарийвчлал  |
+| 3   | Жижиг, нэг зорилготой PR                            | DF, Lead Time            |
+| 4   | Tag-тай release, энгийн CD pipeline                 | DF, TTR                  |
+| 5   | k6 smoke шалгалтыг CI-д оруулах                     | CFR                      |
 
 Дараагийн sprint-ийн төгсгөлд `dora.py`-г дахин ажиллуулж өмнөхтэй харьцуулна — сайжруулалт хэмжигдэхүйц болно.
 
@@ -205,10 +207,10 @@ python3 dora/dora.py --source sample --sample dora/sample_deployments.csv --out 
 
 ## Хүлээлгэж өгөх зүйлс (deliverable)
 
-| Лаб | Шаардлага | Файл |
-|---|---|---|
-| 13 | docker-compose.yml | `monitoring/docker-compose.yml` |
-| 13 | Dashboard screenshot | `docs/labs/lab13/dashboard.jpg` |
-| 13 | Богино тайлбар | `monitoring/README.md`, энэ файл |
-| 14 | DORA хүснэгт | `dora/out/dora_summary.csv` (+ `out-ci`, `out-sample`) |
-| 14 | Retrospective баримт | `docs/labs/lab14-retrospective.md` (TODO хэсгийг бөглөнө) |
+| Лаб | Шаардлага            | Файл                                                      |
+| --- | -------------------- | --------------------------------------------------------- |
+| 13  | docker-compose.yml   | `monitoring/docker-compose.yml`                           |
+| 13  | Dashboard screenshot | `docs/labs/lab13/dashboard.jpg`                           |
+| 13  | Богино тайлбар       | `monitoring/README.md`, энэ файл                          |
+| 14  | DORA хүснэгт         | `dora/out/dora_summary.csv` (+ `out-ci`, `out-sample`)    |
+| 14  | Retrospective баримт | `docs/labs/lab14-retrospective.md` (TODO хэсгийг бөглөнө) |

@@ -48,7 +48,8 @@ void main() {
     expect(sent, 3);
   });
 
-  testWidgets('саналын үнэ > 1 бол товчид харагдаж, үлдэгдэл хүрэхгүй бол цэнэглэнэ',
+  testWidgets(
+      'саналын үнэ > 1 бол товчид харагдаж, үлдэгдэл хүрэхгүй бол цэнэглэнэ',
       (tester) async {
     await tester.pumpWidget(_host(BidControl(
       meId: 'u1',

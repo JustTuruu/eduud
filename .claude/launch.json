@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "app-web",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["/private/tmp/claude-501/s/745895747915/scratchpad/spa_server.py", "app/build/web", "8081"],
+      "port": 8081
+    }
+  ]
+}

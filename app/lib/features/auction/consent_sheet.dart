@@ -69,9 +69,12 @@ class _ConsentSheetState extends State<ConsentSheet> {
   @override
   Widget build(BuildContext context) {
     final rules = <(IconData, String)>[
-      (LucideIcons.ticket, widget.bidTokenCost == null
-          ? 'Санал бүр дуудлагад заасан тооны эрх зарцуулна'
-          : 'Санал бүр ${widget.bidTokenCost} эрх зарцуулна'),
+      (
+        LucideIcons.ticket,
+        widget.bidTokenCost == null
+            ? 'Санал бүр дуудлагад заасан тооны эрх зарцуулна'
+            : 'Санал бүр ${widget.bidTokenCost} эрх зарцуулна'
+      ),
       (LucideIcons.trendingUp, 'Санал бүр үнийг +1…+5₮ өсгөнө'),
       (LucideIcons.clock, 'Сүүлийн санал ялна'),
       (LucideIcons.wallet, 'Ялвал $payDeadlineHours цагт төлнө'),

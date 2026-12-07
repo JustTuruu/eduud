@@ -39,7 +39,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Оролцохын өмнө'), findsOneWidget);
-    expect(find.textContaining('Санал бүр дуудлагад заасан тооны эрх'), findsOneWidget);
+    expect(find.textContaining('Санал бүр дуудлагад заасан тооны эрх'),
+        findsOneWidget);
     expect(find.textContaining('+1…+5₮'), findsOneWidget);
     // Идэвхгүй үед товч дарагдахгүй
     await tester.tap(find.text('Оролцох'));
