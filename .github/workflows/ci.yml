@@ -15,7 +15,7 @@ jobs:
         working-directory: backend-spring
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
@@ -47,7 +47,7 @@ jobs:
         with:
           # Sonar-д blame/шинэ код тооцоход бүтэн түүх хэрэгтэй
           fetch-depth: 0
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
