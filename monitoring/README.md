@@ -6,15 +6,15 @@ E-Duud backend-ийн (Spring Boot) метрикийг Prometheus цуглуул
 
 ## Ухагдахуунууд
 
-| Нэр | Тайлбар |
-|---|---|
-| Prometheus | Метрикийг цаг хугацааны цуваа (time series) болгон хадгалдаг мэдээллийн сан + alert engine |
-| Grafana | Prometheus-ээс өгөгдөл уншиж график/самбар зурдаг UI |
-| Micrometer | Spring Boot-ын метрик цуглуулах API (Counter, Timer, Gauge) |
-| Exporter endpoint | `/actuator/prometheus` — метрикийг Prometheus-ийн текст форматаар гаргадаг HTTP endpoint |
-| Scrape | Prometheus тохируулсан интервалаар (5с) endpoint руу GET хийж метрик татах үйлдэл |
-| PromQL | Prometheus-ийн query хэл, жишээ нь `rate(x_total[1m])` |
-| Alert rule | PromQL нөхцөл + `for` хугацаа; биелэгдвэл alert идэвхжинэ (`alerts.yml`) |
+| Нэр               | Тайлбар                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------ |
+| Prometheus        | Метрикийг цаг хугацааны цуваа (time series) болгон хадгалдаг мэдээллийн сан + alert engine |
+| Grafana           | Prometheus-ээс өгөгдөл уншиж график/самбар зурдаг UI                                       |
+| Micrometer        | Spring Boot-ын метрик цуглуулах API (Counter, Timer, Gauge)                                |
+| Exporter endpoint | `/actuator/prometheus` — метрикийг Prometheus-ийн текст форматаар гаргадаг HTTP endpoint   |
+| Scrape            | Prometheus тохируулсан интервалаар (5с) endpoint руу GET хийж метрик татах үйлдэл          |
+| PromQL            | Prometheus-ийн query хэл, жишээ нь `rate(x_total[1m])`                                     |
+| Alert rule        | PromQL нөхцөл + `for` хугацаа; биелэгдвэл alert идэвхжинэ (`alerts.yml`)                   |
 
 ## Архитектур
 
@@ -33,16 +33,16 @@ E-Duud backend-ийн (Spring Boot) метрикийг Prometheus цуглуул
 
 ## Лабын 8 алхам -> файл
 
-| # | Алхам | Файл |
-|---|---|---|
-| 1 | Actuator + Micrometer dependency | `backend-spring/pom.xml` |
-| 2 | `/actuator/prometheus` нээх, `application` tag | `backend-spring/src/main/resources/application.yml` |
-| 3 | Custom метрик (bids.received, bids.request, auctions.live) | `BidMetrics.java`, `AuctionGauges.java`, `BidService.java` |
-| 4 | Prometheus scrape тохиргоо | `prometheus/prometheus.yml` |
-| 5 | Grafana datasource / dashboard provisioning | `grafana/provisioning/` |
-| 6 | Самбар (8 панел) | `grafana/dashboards/eduud.json` |
-| 7 | Alert дүрэм | `prometheus/alerts.yml` |
-| 8 | Ачаалал өгч шалгах + screenshot | `load.sh`, `../loadtest/bids.js` (demo профайл) |
+| #   | Алхам                                                      | Файл                                                       |
+| --- | ---------------------------------------------------------- | ---------------------------------------------------------- |
+| 1   | Actuator + Micrometer dependency                           | `backend-spring/pom.xml`                                   |
+| 2   | `/actuator/prometheus` нээх, `application` tag             | `backend-spring/src/main/resources/application.yml`        |
+| 3   | Custom метрик (bids.received, bids.request, auctions.live) | `BidMetrics.java`, `AuctionGauges.java`, `BidService.java` |
+| 4   | Prometheus scrape тохиргоо                                 | `prometheus/prometheus.yml`                                |
+| 5   | Grafana datasource / dashboard provisioning                | `grafana/provisioning/`                                    |
+| 6   | Самбар (8 панел)                                           | `grafana/dashboards/eduud.json`                            |
+| 7   | Alert дүрэм                                                | `prometheus/alerts.yml`                                    |
+| 8   | Ачаалал өгч шалгах + screenshot                            | `load.sh`, `../loadtest/bids.js` (demo профайл)            |
 
 ## Яагаад Grafana 3002 порт дээр вэ?
 
@@ -64,6 +64,7 @@ docker compose up -d --build     # postgres, kafka, backend, prometheus, grafana
 дахин seed хийхгүй.
 
 Нээх хаягууд:
+
 - Grafana: http://localhost:3002 (admin / admin) -> "E-Duud — Хяналтын самбар"
 - Prometheus targets: http://localhost:9090/targets
 - Prometheus alerts: http://localhost:9090/alerts
@@ -71,14 +72,14 @@ docker compose up -d --build     # postgres, kafka, backend, prometheus, grafana
 
 ## Custom метрикүүд
 
-| Метрик | Төрөл | Tag | PromQL жишээ |
-|---|---|---|---|
-| `bids_received_total` | Counter | mode, outcome (queued/accepted/rejected/error) | `sum by (outcome) (rate(bids_received_total[1m]))` |
-| `bids_request_seconds` | Timer (histogram) | mode, outcome | `histogram_quantile(0.95, sum by (le, mode) (rate(bids_request_seconds_bucket[1m])))` |
-| `bids_processed_total` | Counter | result (accepted/rejected/duplicate) | `sum by (result) (rate(bids_processed_total[1m]))` |
-| `bids_end_to_end_seconds` | Summary (client quantile) | quantile | `max by (quantile) (bids_end_to_end_seconds{quantile=~"0.5\|0.95\|0.99"})` |
-| `auctions_live` | Gauge | - | `auctions_live` |
-| `http_server_requests_seconds_*` | Timer (histogram) | uri, status | `sum by (uri, status) (rate(http_server_requests_seconds_count[1m]))` |
+| Метрик                           | Төрөл                     | Tag                                            | PromQL жишээ                                                                          |
+| -------------------------------- | ------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `bids_received_total`            | Counter                   | mode, outcome (queued/accepted/rejected/error) | `sum by (outcome) (rate(bids_received_total[1m]))`                                    |
+| `bids_request_seconds`           | Timer (histogram)         | mode, outcome                                  | `histogram_quantile(0.95, sum by (le, mode) (rate(bids_request_seconds_bucket[1m])))` |
+| `bids_processed_total`           | Counter                   | result (accepted/rejected/duplicate)           | `sum by (result) (rate(bids_processed_total[1m]))`                                    |
+| `bids_end_to_end_seconds`        | Summary (client quantile) | quantile                                       | `max by (quantile) (bids_end_to_end_seconds{quantile=~"0.5\|0.95\|0.99"})`            |
+| `auctions_live`                  | Gauge                     | -                                              | `auctions_live`                                                                       |
+| `http_server_requests_seconds_*` | Timer (histogram)         | uri, status                                    | `sum by (uri, status) (rate(http_server_requests_seconds_count[1m]))`                 |
 
 ## Alert-ийг идэвхжүүлэх
 
